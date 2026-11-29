@@ -15,8 +15,10 @@ export type StoredBeat = {
   status: string
   audioName?: string
   isLoopSource?: boolean
+  listedOnProfile?: boolean
   loopAuthorId?: string | null
   telegramCaption: string
+  youtubeTitle?: string
   youtubeDescription: string
   youtubeKeywords: string
   telegramLink: string

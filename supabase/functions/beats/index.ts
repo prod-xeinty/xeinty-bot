@@ -19,6 +19,7 @@ type BeatInput = {
   tags: string
   status: string
   telegramCaption: string
+  youtubeTitle?: string
   youtubeDescription: string
   youtubeKeywords: string
   telegramLink: string
@@ -92,7 +93,10 @@ function text(value: unknown, max: number): string | null {
 function input(value: unknown): BeatInput | null {
   if (!value || typeof value !== 'object') return null
   const source = value as Record<string, unknown>
+  const youtubeTitle = source.youtubeTitle === undefined ? undefined : text(source.youtubeTitle, 100)
+  if (youtubeTitle === null) return null
   const fields = {
+    youtubeTitle,
     title: text(source.title, 120),
     bpm: text(source.bpm, 20),
     key: text(source.key, 40),
@@ -112,6 +116,7 @@ function columns(beat: BeatInput) {
   return {
     title: beat.title.trim(), bpm: beat.bpm, musical_key: beat.key, tags: beat.tags,
     status: beat.status, telegram_caption: beat.telegramCaption,
+    ...(beat.youtubeTitle === undefined ? {} : { youtube_title: beat.youtubeTitle.trim() }),
     youtube_description: beat.youtubeDescription, youtube_keywords: beat.youtubeKeywords,
     telegram_link: beat.telegramLink, youtube_link: beat.youtubeLink,
     updated_at: new Date().toISOString(),
@@ -141,6 +146,14 @@ Deno.serve(async (request) => {
       const { streamTelegramAudio } = await import('./telegram-audio.ts')
       return await streamTelegramAudio(request, client, maxAudioSize, new Headers(responseHeaders(origin)))
     }
+    if (request.method === 'GET' && pathname.endsWith('/beats/public-profile')) {
+      const params = new URL(request.url).searchParams
+      const { publicProducerProfile } = await import('./producer-profile.ts')
+      const result = await publicProducerProfile(client(), params.get("u") ?? "", Number(params.get("offset") ?? 0))
+      return new Response(JSON.stringify(result.data), { status: result.status, headers: {
+        ...responseHeaders(origin), "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+      } })
+    }
     if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405, origin)
 
     const body = await request.json()
@@ -148,6 +161,11 @@ Deno.serve(async (request) => {
     if (!userId) return reply({ error: 'Открой XEINTY через Telegram заново' }, 401, origin)
     const db = client()
     const action = body.action
+    if (typeof action === 'string' && action.startsWith('profile-')) {
+      const { producerProfileAction } = await import('./producer-profile.ts')
+      const result = await producerProfileAction(db, userId, body)
+      return reply(result.data, result.status, origin)
+    }
     if ((action === 'youtube-stats' || action === 'telegram-stats') && body.beatId != null &&
         (typeof body.beatId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(body.beatId))) {
       return reply({ error: 'Некорректный ID бита.' }, 400, origin)
@@ -179,10 +197,10 @@ Deno.serve(async (request) => {
         return {
           id: beat.id, createdAt: Date.parse(beat.created_at), title: beat.title,
           bpm: beat.bpm, key: beat.musical_key, tags: beat.tags, status: beat.status,
-          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, loopAuthorId: beat.loop_author_id,
+          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, listedOnProfile: beat.listed_on_profile, loopAuthorId: beat.loop_author_id,
           coverUrl: cover.data?.signedUrl, telegramSourceUrl: beat.telegram_source_url, telegramSourceDate: beat.telegram_source_date,
           telegramCaption: beat.telegram_caption, youtubeDescription: beat.youtube_description,
-          youtubeKeywords: beat.youtube_keywords, telegramLink: beat.telegram_link,
+          youtubeTitle: beat.youtube_title, youtubeKeywords: beat.youtube_keywords, telegramLink: beat.telegram_link,
           youtubeLink: beat.youtube_link, youtubePublishAt: beat.youtube_publish_at,
           publications: beat.beat_publications.map((post: { platform: string; url: string; saved_at: string | null; publish_at: string | null }) => ({
             platform: post.platform, url: post.url, savedAt: post.saved_at, publishAt: post.publish_at,

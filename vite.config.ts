@@ -34,6 +34,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        input: { index: 'index.html', profile: 'profile.html', ...(env.VITE_BEAT_SHOP_SANDBOX === '1' ? { shop: 'shop.html' } : {}) },
         output: {
           entryFileNames: 'assets/[name].js',
           chunkFileNames: 'assets/[name].js',

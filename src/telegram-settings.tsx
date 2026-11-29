@@ -97,7 +97,9 @@ export function TelegramChannels({ available, initData, channels, loadError, onC
 }
 
 export type CaptionTemplate = { id: string; name: string; text: string; linkText: string; linkUrl: string }
-export type CaptionPreferences = { templates: CaptionTemplate[]; hashtags: string[] }
+export type CaptionPlatform = 'telegram' | 'youtube'
+type CaptionDefaults = Partial<Record<CaptionPlatform, string>>
+export type CaptionPreferences = { templates: CaptionTemplate[]; hashtags: string[]; defaults: CaptionDefaults }
 
 const templateFields = { название: 'Название', bpm: 'BPM', тональность: 'Тональность', теги: 'Теги', биты: 'Список битов' }
 type TemplateField = keyof typeof templateFields
@@ -115,7 +117,7 @@ export function beatCaptionValues(beat: { title: string; bpm: string; key: strin
   }
 }
 
-function fillTemplate(text: string, values: TemplateValues) {
+export function fillTemplate(text: string, values: TemplateValues) {
   const missing = new Set<TemplateField>()
   const filled = text.replace(fieldPattern, (token: string, field: TemplateField) => {
     const value = values[field]
@@ -126,6 +128,20 @@ function fillTemplate(text: string, values: TemplateValues) {
   return { filled, missing }
 }
 
+function renderTemplate({ text, linkText, linkUrl }: CaptionTemplate, values: TemplateValues, youtube: boolean) {
+  const { filled, missing } = fillTemplate(text, values)
+  const link = !linkUrl ? '' : youtube ? linkText + ': ' + linkUrl : '[' + linkText + '](' + linkUrl + ')'
+  const next = [filled, link].filter(Boolean).join('\n')
+  return { next, missing }
+}
+
+export function defaultBeatCaption(preferences: CaptionPreferences, platform: CaptionPlatform, values: TemplateValues) {
+  const template = preferences.templates.find(({ id }) => id === preferences.defaults[platform])
+  if (!template) return ''
+  const { next, missing } = renderTemplate(template, values, platform === 'youtube')
+  return !missing.size && next.length <= (platform === 'youtube' ? 5000 : 1024) ? next : ''
+}
+
 export function readCaptionPreferences(): CaptionPreferences {
   try {
     const saved = JSON.parse(localStorage.getItem('xeinty-telegram-caption-preferences') ?? '{}')
@@ -134,8 +150,13 @@ export function readCaptionPreferences(): CaptionPreferences {
     if (!templates.length && typeof saved.template === 'string' && saved.template.trim()) {
       templates.push({ id: 'previous-template', name: 'Мой шаблон', text: saved.template, linkText: '', linkUrl: '' })
     }
-    return { templates, hashtags }
-  } catch { return { templates: [], hashtags: [] } }
+    const defaults: CaptionDefaults = {}
+    for (const platform of ['telegram', 'youtube'] as const) {
+      const id = saved.defaults?.[platform]
+      if (typeof id === 'string' && templates.some((template: CaptionTemplate) => template.id === id && !template.text.includes('{{биты}}'))) defaults[platform] = id
+    }
+    return { templates, hashtags, defaults }
+  } catch { return { templates: [], hashtags: [], defaults: {} } }
 }
 
 export function CaptionTools({ caption, onChange, preferences, values, youtube = false }: {
@@ -151,10 +172,9 @@ export function CaptionTools({ caption, onChange, preferences, values, youtube =
     const next = append(value)
     if (next.length <= limit) onChange(next)
   }
-  const templates = preferences.templates.map(({ id, name, text, linkText, linkUrl }) => {
-    const { filled, missing } = fillTemplate(text, values)
-    const link = !linkUrl ? '' : youtube ? linkText + ': ' + linkUrl : '[' + linkText + '](' + linkUrl + ')'
-    const next = [filled, link].filter(Boolean).join('\n')
+  const templates = preferences.templates.map((template) => {
+    const { id, name } = template
+    const { next, missing } = renderTemplate(template, values, youtube)
     let group: string | undefined
     if (missing.has('биты')) group = 'биты' in values ? 'Сначала выбери биты' : 'Для пачки Telegram'
     else if (missing.size) group = 'биты' in values ? 'Для одного бита' : 'Заполни в карточке · ' + [...missing].map((field) => templateFields[field]).join(', ')
@@ -181,9 +201,11 @@ export function CaptionTools({ caption, onChange, preferences, values, youtube =
 
 const emptyTemplate = { id: '', name: '', text: '', linkText: '', linkUrl: '' }
 
-export function CaptionTemplates({ templates, onChange }: {
+export function CaptionTemplates({ templates, defaults, onChange, onDefaultChange }: {
   templates: CaptionTemplate[]
+  defaults: CaptionDefaults
   onChange: (templates: CaptionTemplate[]) => void
+  onDefaultChange: (platform: CaptionPlatform, id: string) => void
 }) {
   const [draft, setDraft] = useState<CaptionTemplate>()
   const [error, setError] = useState('')
@@ -245,6 +267,13 @@ export function CaptionTemplates({ templates, onChange }: {
 
   return <section className="form-panel batch-panel">
     <button type="button" className="outline-button" onClick={() => { setDraft({ ...emptyTemplate }); setError('') }}>Создать шаблон</button>
+    {templates.length > 0 && <div className="caption-template field">
+      {(['telegram', 'youtube'] as const).map((platform) => {
+        const label = (platform === 'telegram' ? 'Telegram' : 'YouTube') + ' по умолчанию'
+        const options = [{ value: '', label: 'Без шаблона' }, ...templates.filter(({ text }) => !text.includes('{{биты}}')).map(({ id, name }) => ({ value: id, label: name }))]
+        return <Dropdown key={platform} label={label} value={defaults[platform] ?? ''} options={options} onChange={(id) => onDefaultChange(platform, id)} />
+      })}
+    </div>}
     {templates.length > 0 && <ul className="telegram-channel-list">{templates.map((item) => <li key={item.id}>
       <div><strong>{item.name}</strong></div>
       <button type="button" className="outline-button" onClick={() => { setDraft(item); setError('') }}>Изменить</button>

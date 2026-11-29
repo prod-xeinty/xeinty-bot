@@ -1,0 +1,19 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101111; color: #f5f5ed; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shop { width: min(100% - 36px, 580px); margin: 38px auto; }
+.shop header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+.shop header strong { letter-spacing: .16em; }
+.shop header span, .shop-license { color: #b5b5a7; font-size: .875rem; }
+.shop article { padding: clamp(20px, 6vw, 44px); background: #191b19; border: 1px solid #46483e; border-radius: 20px; }
+.shop h1 { margin: 8px 0 16px; line-height: .95; font-size: clamp(2.75rem, 10vw, 5.5rem); letter-spacing: -.07em; }
+.shop p { line-height: 1.5; }
+.shop .shop-price { margin: 0; color: #dcf596; font-weight: 700; font-size: 1.6rem; }
+.shop form, .shop-actions { display: grid; gap: 10px; margin-top: 22px; }
+.shop input, .shop button { min-height: 44px; border-radius: 8px; border: 1px solid #5b5e52; padding: 8px 12px; font: inherit; }
+.shop input { width: 100%; background: #101111; color: inherit; }
+.shop button { background: #dcf596; color: #171a0f; font-weight: 650; cursor: pointer; }
+.shop-actions button { background: transparent; color: inherit; }
+.shop :focus-visible { outline: 2px solid #dcf596; outline-offset: 3px; }
+.shop button:disabled { opacity: .55; cursor: default; }
+.shop-error { color: #ffb2a3; }

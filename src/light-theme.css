@@ -18,6 +18,10 @@
 }
 
 [data-theme="light"] .app-shell { background: var(--light-canvas); }
+[data-theme="light"] .more-links {
+  --more-line: var(--light-line); --more-panel: var(--light-panel); --more-hover: var(--light-hover);
+  --more-icon: var(--light-raised); --more-text: var(--light-ink); --more-muted: var(--light-muted);
+}
 [data-theme="light"] .ambient-stage {
   --f1-c1: #d5d5d1; --f1-c2: #e9e9e6;
   --f2-c1: #d7d7d3; --f2-c2: #eeeeeb;

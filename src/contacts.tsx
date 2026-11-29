@@ -1,11 +1,13 @@
+import { profileSlugPattern } from '../supabase/functions/beats/profile-format'
+import { publicProfileUrl } from './profile-url'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus } from 'lucide-react'
 import { Dropdown } from './choice-menu'
 import { loadContacts, saveLoopAuthor, saveLoopProducer, type LoopProducer } from './cloud-beats'
 
 type OpenChat = (url: string) => boolean
-type ContactDraft = { id?: string; name: string; chat: string; channel: string }
-const newContact: ContactDraft = { name: '', chat: '', channel: '' }
+type ContactDraft = { id?: string; name: string; chat: string; channel: string; profileSlug: string }
+const newContact: ContactDraft = { name: '', chat: '', channel: '', profileSlug: '' }
 
 function useContacts(initData: string) {
   const [contacts, setContacts] = useState<LoopProducer[]>()
@@ -54,13 +56,28 @@ export function ContactsPage({ initData, openChat }: { initData: string; openCha
     setDraft(value)
   }
 
+  function contactProfileSlug(value: string) {
+    const text = value.trim().toLowerCase()
+    if (!text) return ''
+    if (profileSlugPattern.test(text.replace(/^@/, ''))) return text.replace(/^@/, '')
+    try {
+      const url = new URL(value.trim())
+      const own = new URL(publicProfileUrl('example'))
+      const slug = url.searchParams.get('u')?.toLowerCase() ?? ''
+      if (url.origin === own.origin && url.pathname === own.pathname && profileSlugPattern.test(slug)) return slug
+    } catch { /* Accept only an XEINTY profile URL or its address. */ }
+    return undefined
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!draft || saving) return
+    const profileSlug = contactProfileSlug(draft.profileSlug)
+    if (profileSlug === undefined) { setSaveError("Укажи адрес профиля XEINTY или вставь ссылку на него."); return }
     setSaving(true)
     setSaveError('')
     try {
-      const { producer } = await saveLoopProducer(initData, draft)
+      const { producer } = await saveLoopProducer(initData, { ...draft, profileSlug })
       setContacts((current) => [...(current ?? []).filter(({ id }) => id !== producer.id), producer])
       setNotice('Контакт сохранён.')
       setDraft(undefined)
@@ -81,6 +98,8 @@ export function ContactsPage({ initData, openChat }: { initData: string; openCha
         onChange={(event) => setDraft({ ...draft, chat: event.target.value })} /></label>
       <label className="field"><span>Канал (необязательно)</span><input maxLength={150} placeholder="@channel" value={draft.channel} disabled={saving}
         onChange={(event) => setDraft({ ...draft, channel: event.target.value })} /></label>
+      <label className="field"><span>Профиль XEINTY (необязательно)</span><input maxLength={250} value={draft.profileSlug}
+        placeholder="Адрес или ссылка" disabled={saving} onChange={(event) => setDraft({ ...draft, profileSlug: event.currentTarget.value })} /></label>
       {saveError && <p className="video-error" role="alert">{saveError}</p>}
       <div className="import-actions">
         <button type="submit" className="primary-button" disabled={saving}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
@@ -96,9 +115,10 @@ export function ContactsPage({ initData, openChat }: { initData: string; openCha
       {item.telegram_chat && <small className="form-hint">{item.telegram_chat.replace('https://t.me/', '@')}</small>}
       <div className="import-actions">
         {item.telegram_chat && <ContactLink url={item.telegram_chat} label="Открыть чат" openChat={openChat} />}
+        {item.profile_slug && <a className="outline-button" href={publicProfileUrl(item.profile_slug)} target="_blank" rel="noreferrer">Профиль XEINTY</a>}
         {item.channel && <ContactLink url={item.channel} label="Канал" openChat={openChat} />}
         <button type="button" className="outline-button" disabled={saving}
-          onClick={() => edit({ id: item.id, name: item.name, chat: item.telegram_chat ?? '', channel: item.channel ?? '' })}>Изменить</button>
+          onClick={() => edit({ id: item.id, name: item.name, chat: item.telegram_chat ?? '', channel: item.channel ?? '', profileSlug: item.profile_slug ?? '' })}>Изменить</button>
       </div>
     </article>)}
   </section>

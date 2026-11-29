@@ -393,14 +393,15 @@ export async function youtubeAction(db: SupabaseClient, userId: number, body: Re
       if (typeof beatId !== 'string' || !uuid.test(beatId) || typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1 ||
           size > maxVideoSize || typeof mimeType !== 'string' || !/^(video\/[\w.+-]+|application\/octet-stream)$/.test(mimeType) ||
           typeof madeForKids !== 'boolean') throw new YoutubeError('Проверь файл и выбери аудиторию видео.')
-      const { data: beat, error } = await db.from('beats').select('title,youtube_description,youtube_keywords,youtube_link')
+      const { data: beat, error } = await db.from('beats').select('title,youtube_title,youtube_description,youtube_keywords,youtube_link')
         .eq('id', beatId).eq('telegram_user_id', userId).maybeSingle()
       if (error) throw error
       if (!beat) throw new YoutubeError('Для загрузки выбери бит из облачной библиотеки.', 404)
       if (beat.youtube_link?.trim() && body.republish !== true) {
         throw new YoutubeError('Бит уже загружен на YouTube. Подтверди «Опубликовать заново».', 409)
       }
-      if (!beat.title.trim() || beat.title.length > 100 || /[<>]/.test(beat.title) ||
+      const title = beat.youtube_title?.trim() || beat.title.trim()
+      if (!title || title.length > 100 || /[<>]/.test(title) ||
           new TextEncoder().encode(beat.youtube_description).length > 5000 || /[<>]/.test(beat.youtube_description)) {
         throw new YoutubeError('YouTube принимает заголовок до 100 символов и описание до 5000 байт без знаков < и >.')
       }
@@ -413,7 +414,7 @@ export async function youtubeAction(db: SupabaseClient, userId: number, body: Re
         method: 'POST',
         headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'X-Upload-Content-Length': String(size), 'X-Upload-Content-Type': mimeType },
         body: JSON.stringify({
-          snippet: { title: beat.title, description: beat.youtube_description, tags, categoryId: '10' },
+          snippet: { title, description: beat.youtube_description, tags, categoryId: '10' },
           status: {
             privacyStatus: publishAt ? 'private' : visibility,
             ...(publishAt ? { publishAt } : {}),

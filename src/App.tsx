@@ -1,4 +1,5 @@
 import { YoutubeChannelSettings, YoutubeUpload } from './youtube-upload'
+import { readYoutubePresets, saveYoutubePresets, YoutubePresetEditor, YoutubePresetPicker, type YoutubePreset } from './youtube-presets'
 import { getBeatPublications, postUrl, PublicationHistory, rememberPublication } from './publication-history'
 import { PlannedReleases } from './planned-releases'
 import { BeatLoopAuthor, ContactsPage } from './contacts'
@@ -8,11 +9,13 @@ import { LoopWorkspace, type LoopPage } from './loop-workspace'
 import { usePlatformStats, StatsOverview, type StatsRanking } from './platform-stats'
 import xeintyLogo from './assets/xeinty-logo.png'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Handshake, Download, ExternalLink, FileAudio2, ImagePlus, Link2, ListMusic, Music2, Ellipsis, Plus, Radio, Send, Sun, Moon, Trash2, UploadCloud, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, AudioLines, Check, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Clipboard, Handshake, Download, ExternalLink, FileAudio2, FileText, ImagePlus, Link2, ListMusic, Music2, Ellipsis, Plus, Radio, Send, Sun, Moon, Trash2, UploadCloud, UserRound, UsersRound, X } from 'lucide-react'
 import { AudioDock, PlayPauseIcon, useAudioPlayer, type Track } from './audio-player'
 import { joinTrackCaption, telegramCaptionLimit } from '../supabase/functions/beats/telegram-caption'
 import { RecordMenu } from './record-menu'
 import { TelegramImport } from './telegram-import'
+import { TelegramBeatShare } from './telegram-beat-share'
+import { ProfileBeatVisibility, ProfileSettings } from './profile-settings'
 import { BatchPreview } from './batch-preview'
 import { BatchTrackCredits } from './batch-credits'
 import { emptyBatchDraft, useBatchDraft } from './batch-draft'
@@ -28,11 +31,12 @@ import { Dropdown, KeyPicker } from './choice-menu'
 import { parseAudioName, telegramLine } from './filename'
 import { DirectTelegramPublication, readPublicationCover, OwnYoutubeVideo } from './publication'
 
-import { beatCaptionValues, CaptionTemplates, CaptionTools, readCaptionPreferences, TelegramChannels } from './telegram-settings'
+import { beatCaptionValues, CaptionTemplates, CaptionTools, defaultBeatCaption, readCaptionPreferences, type CaptionPlatform, TelegramChannels } from './telegram-settings'
 
-type Screen = LoopPage | 'sales' | 'library' | 'create' | 'publish' | 'channels' | 'more' | 'templates' | 'friends' | 'overview' | 'detail' | 'import'
+type Screen = LoopPage | 'sales' | 'library' | 'create' | 'publish' | 'channels' | 'more' | 'templates' | 'friends' | 'profile' | 'overview' | 'detail' | 'import'
 type DetailTab = 'data' | 'publications' | 'sales'
 type PublishMode = 'single' | 'batch' | 'planned'
+const creativeModeSwitchEnabled = false
 const telegramPublishingEnabled = false
 const publishModes: { id: PublishMode; label: string }[] = [
   { id: 'single', label: 'На YouTube' }, ...(telegramPublishingEnabled ? [{ id: 'batch' as const, label: 'Пачка битов' }] : []),
@@ -103,12 +107,13 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const [importSuggestions, setImportSuggestions] = useState<TelegramImportSuggestion[]>([])
   const [importingChannel, setImportingChannel] = useState<string>()
   const [importRevision, setImportRevision] = useState(0)
-  const [creativeMode, setCreativeMode] = useState<CreativeMode>(() => readCreativeMode() ?? 'producer')
+  const [creativeMode, setCreativeMode] = useState<CreativeMode>(() => (creativeModeSwitchEnabled ? readCreativeMode() : undefined) ?? 'producer')
   const isLoopmaker = creativeMode === 'loopmaker'
   const homeScreen = isLoopmaker ? 'loops' : 'library'
   const cloudNext = cloudCursors[homeScreen]
   const currentMode = useRef(creativeMode)
   const [screen, setScreen] = useState<Screen>(() => homeScreen)
+  const profileBackScreen = useRef<Screen>(homeScreen)
   const [tab, setTab] = useState<DetailTab>('data')
   const [detailFromStats, setDetailFromStats] = useState(false)
   const [detailFromSales, setDetailFromSales] = useState(false)
@@ -132,6 +137,9 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const [channels, setChannels] = useState<TelegramChannel[]>([])
   const [channelLoadError, setChannelLoadError] = useState('')
   const [captionPreferences, setCaptionPreferences] = useState(readCaptionPreferences)
+  const [youtubePresets, setYoutubePresets] = useState(readYoutubePresets)
+  const [clearedCaptions, setClearedCaptions] = useState(() => new Set<string>())
+  const showTelegramCaption = telegramPublishingEnabled || Boolean(captionPreferences.defaults.telegram)
   const [includeTelegramCover, setIncludeTelegramCover] = useState(() => localStorage.getItem('xeinty-telegram-cover') !== 'false')
   const batchIncludeCover = batchDraft.draft.includeCover ?? includeTelegramCover
   const [coverFile, setCoverFile] = useState<File | null>(null)
@@ -603,7 +611,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
 
   function notify(message: string) { setToast(message); window.setTimeout(() => setToast(''), 3500) }
   function changeCreativeMode(mode: CreativeMode) {
-    if (mode === creativeMode) return
+    if (!creativeModeSwitchEnabled || mode === creativeMode) return
     currentMode.current = mode
     audioPlayer.close()
     setSelectedId('no-signal')
@@ -616,6 +624,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   }
 
   function navigate(next: Screen) {
+    if (next === 'profile' && screen !== 'profile') profileBackScreen.current = screen
     if (next === 'publish' && selected.isDemo) {
       const firstOwnBeat = beats.find((beat) => !beat.isDemo)
       if (firstOwnBeat) setSelectedId(firstOwnBeat.id)
@@ -738,6 +747,38 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     }
     else if (!updated.isDemo) void saveBeatMetadata(storedBeat(updated)).catch(() => notify('Изменения не сохранились на устройстве'))
   }
+  function changeYoutubePresets(presets: YoutubePreset[]) {
+    if (!saveYoutubePresets(presets)) {
+      notify('Не удалось сохранить пресеты на устройстве.')
+      return false
+    }
+    setYoutubePresets(presets)
+    return true
+  }
+
+  function applyYoutubePreset(fields: Pick<Beat, "youtubeTitle" | "youtubeDescription" | "youtubeKeywords">) {
+    if (!fields.youtubeDescription) setClearedCaptions((current) => new Set(current).add(selected.id + ":youtube"))
+    updateBeat(fields)
+  }
+
+  function publicationCaption(platform: CaptionPlatform) {
+    const saved = platform === 'telegram' ? selected.telegramCaption : selected.youtubeDescription
+    if (saved || clearedCaptions.has(selected.id + ':' + platform)) return saved
+    return defaultBeatCaption(captionPreferences, platform, beatCaptionValues(selected))
+  }
+
+  function editPublicationCaption(platform: CaptionPlatform, caption: string) {
+    if (!caption) setClearedCaptions((current) => new Set(current).add(selected.id + ':' + platform))
+    updateBeat(platform === 'telegram' ? { telegramCaption: caption } : { youtubeDescription: caption })
+  }
+
+  async function copyTelegramCaption() {
+    try {
+      await navigator.clipboard.writeText(publicationCaption('telegram'))
+      notify('Подпись скопирована')
+    } catch { notify('Не удалось скопировать. Выдели текст подписи вручную.') }
+  }
+
   function chooseVideoInput(kind: 'audio' | 'cover', file: File | undefined) {
     if (!file || videoStage) return
     const supported = kind === 'audio' ? /\.(mp3|wav)$/i : /\.(jpe?g|png|webp)$/i
@@ -961,6 +1002,9 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const activeScreen = screen === 'detail' || screen === 'create' ? homeScreen : (screen === 'templates' || screen === 'friends') ? 'more'
     : screen === 'import' || (isLoopmaker && screen === 'channels') ? isLoopmaker ? 'loops' : 'channels' : screen
   const activeModeLabel = creativeModes.find(({ id }) => id === creativeMode)!.label
+  const telegramUser = webApp?.initDataUnsafe.user
+  const avatarInitial = Array.from(telegramUser?.first_name.trim() ?? "")[0]?.toLocaleUpperCase("ru")
+  const avatarPhoto = telegramUser?.photo_url
   const showImportPrompt = screen === 'library' && importPromptVisible()
   const importedMetadata = screen === 'detail' && tab === 'data' ? missingImportedMetadata(selected) : undefined
   const latestMetadata = screen === 'library' ? recordMetadata(latest).join(' · ') : ''
@@ -975,9 +1019,16 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
       <div className="ambient-form ambient-form--b" />
     </div>
     <div className="app-frame">
-      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /></button><button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button></div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button></header>
+      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /></button>{creativeModeSwitchEnabled && <button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button>}</div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button>
+        <button type="button" className="topbar-profile" aria-label="Мой профиль" aria-current={screen === "profile" ? "page" : undefined}
+          onClick={() => navigate("profile")}>
+          <span aria-hidden="true">{avatarInitial || <UserRound size={21} />}</span>
+          {avatarPhoto?.startsWith("https://") && <img key={avatarPhoto} src={avatarPhoto} alt="" referrerPolicy="no-referrer"
+            onError={(event) => { event.currentTarget.hidden = true }} />}
+        </button>
+      </header>
       <div className="workspace">
-        <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav style={{ '--nav-i': activeNavIndex } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} />{label}<ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
+        <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav data-has-active={activeNavIndex >= 0} style={{ '--nav-i': Math.max(0, activeNavIndex) } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} />{label}<ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
         <main className="main-content" key={isLoopPage ? 'loop-workspace' : screen}>
           {isLoopPage && <LoopWorkspace page={screen} initData={statsSession} channels={channels} importRevision={importRevision} pendingImports={screen === 'loops' ? pendingAudioPanel() : null}
             moreLibrary={moreCloudBeats()} addLoop={() => navigate('create')}
@@ -1015,24 +1066,29 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
               {cloudAvailable && !showImportPrompt && <button type="button" className="primary-button" onClick={() => openImport()}><Send size={17} /> Импортировать из Telegram</button>}
               <button type="button" className="outline-button" onClick={() => navigate("create")}><UploadCloud size={17} /> Добавить файл с устройства</button>
             </div>
-            <section className="list-section"><div className="list-header"><h2>Аудиобиблиотека</h2></div><LibraryControls filters={libraryFilters} onChange={setLibraryFilters} count={libraryBeats.length} total={beats.length} /><div className="beat-list">
+            <section className="list-section"><TelegramBeatShare key={statsSession ? "telegram" : "local"} initData={statsSession} beats={beats}>{({ selecting, selectedIds, locked, toggle }) => <><LibraryControls filters={libraryFilters} onChange={setLibraryFilters} count={libraryBeats.length} total={beats.length} /><div className="beat-list">
               {libraryBeats.map((beat, index) => {
                 const metadata = recordMetadata(beat).join(' · ')
+                const selectedForShare = selectedIds.has(beat.id)
+                const availableForShare = Boolean(beat.cloud && beat.telegramSourceUrl)
                 return <div className="beat-entry" key={beat.id} style={staggerStyle(index)}>
-                  <button className="beat-row" type="button" onClick={() => openBeat(beat)}>
+                  <button className="beat-row" type="button" aria-pressed={selecting ? selectedForShare : undefined}
+                    disabled={selecting && (locked || !availableForShare)}
+                    onClick={() => selecting ? toggle(beat.id) : openBeat(beat)}>
                     {beat.isDemo ? <span className="row-wave"><Waveform /></span> : <Cover beat={beat} className="row-cover" />}
                     <span className="row-main"><strong>{beat.title}</strong>{metadata && <small>{metadata}</small>}</span>
-                    <span className="row-meta">{beat.telegramSourceUrl ? "Telegram" : beat.cloud ? "Облако" : beat.isDemo ? beat.status : "На устройстве"}</span>
+                    {selecting ? <span className="row-meta">{selectedForShare ? <Check size={17} aria-hidden="true" /> : availableForShare ? "Выбрать" : "Нет файла из Telegram"}</span>
+                      : <span className="row-meta">{beat.telegramSourceUrl ? "Telegram" : beat.cloud ? "Облако" : beat.isDemo ? beat.status : "На устройстве"}</span>}
                   </button>
-                  <div className="record-actions">
+                  {!selecting && <div className="record-actions">
                   {canPlay(beat) && trackPlayButton(beat)}
                   <RecordMenu title={beat.title} openRecord={() => openBeat(beat)} post={recordPost(beat)}
                     openTelegram={webApp?.openTelegramLink ? (url) => webApp.openTelegramLink?.(url) : undefined}
                     remove={!beat.isDemo ? () => deleteBeat(beat) : undefined} deleting={deleting} />
-                  </div>
+                  </div>}
                 </div>
               })}
-            </div>{!libraryBeats.length && <p className="form-hint library-empty">По этому запросу ничего не найдено.</p>}{moreCloudBeats()}<p className="demo-note"><CircleHelp size={15} /> {cloudAvailable ? 'Облачная библиотека доступна в Telegram на других устройствах.' : 'Примеры показывают интерфейс. Свои файлы здесь сохраняются на этом устройстве.'}</p></section>
+            </div>{!libraryBeats.length && <p className="form-hint library-empty">По этому запросу ничего не найдено.</p>}{moreCloudBeats()}</>}</TelegramBeatShare><p className="demo-note"><CircleHelp size={15} /> {cloudAvailable ? 'Облачная библиотека доступна в Telegram на других устройствах.' : 'Примеры показывают интерфейс. Свои файлы здесь сохраняются на этом устройстве.'}</p></section>
           </>}
           {screen === 'create' && <>
             <div className="page-heading"><div><h1>Добавить аудио</h1><p>Добавь параметры, обложку и аудио для предпросмотра.</p></div></div>
@@ -1065,13 +1121,18 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
               </> : <div className="publish-empty"><FileAudio2 size={25} /><strong>В библиотеке пока нет аудио</strong><p>Добавь запись, чтобы подготовить видео для YouTube.</p><button className="outline-button" onClick={() => cloudAvailable ? openImport() : navigate("create")}>{cloudAvailable ? "Импортировать из Telegram" : "Добавить аудио"} <ArrowRight size={17} /></button></div>}
               {moreCloudBeats()}
               {!selected.isDemo && <div className="detail-section">
-              <div className="section-intro"><h2>Публикация на YouTube</h2><p>Выбрано · {selected.title}</p></div>
-                {telegramPublishingEnabled && <div className="platform-switch" role="tablist" aria-label="Площадка" style={{ '--tab-i': publicationPlatform === 'youtube' ? 1 : 0 } as CSSProperties}><button role="tab" aria-selected={publicationPlatform === 'telegram'} className={publicationPlatform === 'telegram' ? 'is-active' : ''} onClick={() => setPublicationPlatform('telegram')}>Telegram</button><button role="tab" aria-selected={publicationPlatform === 'youtube'} className={publicationPlatform === 'youtube' ? 'is-active' : ''} onClick={() => setPublicationPlatform('youtube')}>YouTube</button></div>}
-              <div className={telegramPublishingEnabled ? "publication-grid" : "publication-grid publication-grid--single"}>
-                {telegramPublishingEnabled && <div className={`publication-card ${publicationPlatform === 'telegram' ? 'is-current' : ''}`}><div className="publication-card-head"><div className="platform-icon telegram-icon"><Send size={20} /></div><div><span>TELEGRAM</span><h3>Подпись к посту</h3></div></div><textarea aria-label="Подпись для Telegram" placeholder="Добавить подпись (необязательно)" value={selected.telegramCaption} maxLength={1024} onBlur={(e) => rememberHashtags(e.currentTarget.value)} onChange={(e) => updateBeat({ telegramCaption: e.target.value })} />{captionTools(selected.telegramCaption, (telegramCaption) => updateBeat({ telegramCaption }))}<label className="batch-cover-toggle"><input type="checkbox" checked={includeTelegramCover} onChange={(event) => toggleTelegramCover(event.target.checked)} /><span>Прикладывать обложку к посту</span></label>{cloudAvailable && selected.cloud && selected.audioUrl && <DirectTelegramPublication channels={channels} initData={webApp?.initData ?? ''} onRecovered={applyTelegramResult} key={selected.id} publishedCount={selected.telegramLink.trim() ? 1 : 0} publish={(attemptId, channel, republish) => publishTelegram(attemptId, channel, [selected], selected.telegramCaption, { useSavedCover: includeTelegramCover, republish })} />}
+              <div className="section-intro"><h2>{showTelegramCaption ? 'Подготовка публикации' : 'Публикация на YouTube'}</h2><p>Выбрано · {selected.title}</p></div>
+                {showTelegramCaption && <div className="platform-switch" role="tablist" aria-label="Площадка" style={{ '--tab-i': publicationPlatform === 'youtube' ? 1 : 0 } as CSSProperties}><button role="tab" aria-selected={publicationPlatform === 'telegram'} className={publicationPlatform === 'telegram' ? 'is-active' : ''} onClick={() => setPublicationPlatform('telegram')}>Telegram</button><button role="tab" aria-selected={publicationPlatform === 'youtube'} className={publicationPlatform === 'youtube' ? 'is-active' : ''} onClick={() => setPublicationPlatform('youtube')}>YouTube</button></div>}
+              <div className={showTelegramCaption ? "publication-grid" : "publication-grid publication-grid--single"}>
+                {showTelegramCaption && <div className={`publication-card ${publicationPlatform === 'telegram' ? 'is-current' : ''}`}><div className="publication-card-head"><div className="platform-icon telegram-icon"><Send size={20} /></div><div><span>TELEGRAM</span><h3>Подпись к посту</h3></div></div><textarea aria-label="Подпись для Telegram" placeholder="Добавить подпись (необязательно)" value={publicationCaption("telegram")} maxLength={1024} onBlur={(e) => rememberHashtags(e.currentTarget.value)} onChange={(e) => editPublicationCaption("telegram", e.target.value)} />{captionTools(publicationCaption("telegram"), (telegramCaption) => editPublicationCaption("telegram", telegramCaption))}{telegramPublishingEnabled && <label className="batch-cover-toggle"><input type="checkbox" checked={includeTelegramCover} onChange={(event) => toggleTelegramCover(event.target.checked)} /><span>Прикладывать обложку к посту</span></label>}{telegramPublishingEnabled && cloudAvailable && selected.cloud && selected.audioUrl && <DirectTelegramPublication channels={channels} initData={webApp?.initData ?? ''} onRecovered={applyTelegramResult} key={selected.id} publishedCount={selected.telegramLink.trim() ? 1 : 0} publish={(attemptId, channel, republish) => publishTelegram(attemptId, channel, [selected], publicationCaption("telegram"), { useSavedCover: includeTelegramCover, republish })} />}
+                  <button type="button" className="outline-button" disabled={!publicationCaption("telegram").trim()} onClick={copyTelegramCaption}>Скопировать подпись</button>
                   {selected.telegramSourceUrl && !selected.audioUrl && <p className="form-hint">Аудио этого бита доступно в исходном посте Telegram.</p>}
                 </div>}
-                <div className={`publication-card ${publicationPlatform === 'youtube' ? 'is-current' : ''}`}><div className="publication-card-head"><div className="platform-icon youtube-icon">▶</div><div><span>YOUTUBE</span><h3>Описание видео</h3></div></div><textarea aria-label="Описание для YouTube" placeholder="Описание (необязательно)" maxLength={5000} value={selected.youtubeDescription} onChange={(e) => updateBeat({ youtubeDescription: e.target.value })} />{captionTools(selected.youtubeDescription, (youtubeDescription) => updateBeat({ youtubeDescription }), 'youtube')}<label className="keywords-field"><span>КЛЮЧЕВЫЕ СЛОВА</span><input aria-label="Ключевые слова YouTube" value={selected.youtubeKeywords} onChange={(e) => updateBeat({ youtubeKeywords: e.target.value })} /></label>
+                <div className={`publication-card ${!showTelegramCaption || publicationPlatform === 'youtube' ? 'is-current' : ''}`}><div className="publication-card-head"><div className="platform-icon youtube-icon">▶</div><div><span>YOUTUBE</span><h3>Данные видео</h3></div></div>
+                  <YoutubePresetPicker key={selected.id} presets={youtubePresets} values={beatCaptionValues(selected)} onApply={applyYoutubePreset} />
+                  <label className="field"><span>Заголовок YouTube</span><input aria-label="Заголовок YouTube" maxLength={100} value={selected.youtubeTitle ?? ""}
+                    placeholder={selected.title} onChange={(e) => updateBeat({ youtubeTitle: e.currentTarget.value })} /></label>
+                  <textarea aria-label="Описание для YouTube" placeholder="Описание (необязательно)" maxLength={5000} value={publicationCaption("youtube")} onChange={(e) => editPublicationCaption("youtube", e.target.value)} />{captionTools(publicationCaption("youtube"), (youtubeDescription) => editPublicationCaption("youtube", youtubeDescription), 'youtube')}<label className="keywords-field"><span>КЛЮЧЕВЫЕ СЛОВА</span><input aria-label="Ключевые слова YouTube" value={selected.youtubeKeywords} maxLength={500} onChange={(e) => updateBeat({ youtubeKeywords: e.target.value })} /></label>
 
               <div className="video-tool"><Dropdown label="Видео для YouTube" value={videoSource} onChange={(value) => setVideoSource(value === 'own' ? 'own' : 'generated')}
                   options={[{ value: 'generated', label: 'Собрать видео в XEINTY' }, { value: 'own', label: 'Приложить своё видео' }]} />
@@ -1113,7 +1174,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                 beforeStart={async () => {
                   window.clearTimeout(cloudSaveTimersRef.current.get(selected.id))
                   cloudSaveTimersRef.current.delete(selected.id)
-                  await persistBeat(selected)
+                  await persistBeat({ ...selected, youtubeDescription: publicationCaption("youtube") })
                 }}
                 onNotice={notify}
                 openSchedule={() => setPublishMode('planned')}
@@ -1216,7 +1277,23 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
           </>}
           {screen === 'more' && <>
             <div className="page-heading"><div><h1>Ещё</h1></div></div>
-            <section className="form-panel loop-panel mode-settings" aria-labelledby="mode-heading">
+            <nav className="more-links" aria-label="Разделы">
+              {isLoopmaker ? <button type="button" className="more-link" onClick={() => navigate("channels")}>
+                <span className="more-link-icon"><Radio size={19} aria-hidden="true" /></span>
+                <span className="more-link-copy"><strong>Каналы Telegram</strong><small>Источники аудио</small></span>
+                <ChevronRight className="more-link-arrow" size={18} aria-hidden="true" />
+              </button> : <button type="button" className="more-link" onClick={() => navigate("templates")}>
+                <span className="more-link-icon"><FileText size={19} aria-hidden="true" /></span>
+                <span className="more-link-copy"><strong>Шаблоны публикаций</strong><small>Подписи Telegram и пресеты YouTube</small></span>
+                <ChevronRight className="more-link-arrow" size={18} aria-hidden="true" />
+              </button>}
+              <button type="button" className="more-link" onClick={() => navigate("friends")}>
+                <span className="more-link-icon"><UsersRound size={19} aria-hidden="true" /></span>
+                <span className="more-link-copy"><strong>Друзья</strong><small>Сохранённые контакты</small></span>
+                <ChevronRight className="more-link-arrow" size={18} aria-hidden="true" />
+              </button>
+            </nav>
+            {creativeModeSwitchEnabled && <section className="form-panel loop-panel mode-settings" aria-labelledby="mode-heading">
               <div className="section-intro"><h2 id="mode-heading">Режим работы</h2></div>
               <div className="creative-mode-options" role="group" aria-label="Режим работы">
                 {creativeModes.map(({ id, label, description }) => <button key={id} type="button"
@@ -1225,7 +1302,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                   <strong>{label}</strong><small>{description}</small>
                 </button>)}
               </div>
-            </section>
+            </section>}
             <section className="form-panel theme-panel" aria-labelledby="theme-heading">
               <div className="section-intro"><h2 id="theme-heading">Оформление</h2></div>
               <div className="publish-mode theme-switch" role="group" aria-label="Тема оформления"
@@ -1234,9 +1311,12 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                 <button type="button" className={theme === "light" ? "is-active" : undefined} aria-pressed={theme === "light"} onClick={() => setTheme("light")}><Sun size={16} aria-hidden="true" /> Светлая</button>
               </div>
             </section>
-            <button type="button" className="outline-button" onClick={() => navigate('friends')}>Друзья <ArrowRight size={17} /></button>
-            {isLoopmaker ? <button type="button" className="outline-button" onClick={() => navigate('channels')}>Каналы Telegram <ArrowRight size={17} /></button>
-              : <button type="button" className="outline-button" onClick={() => navigate("templates")}>Шаблоны публикаций <ArrowRight size={17} /></button>}
+          </>}
+          {screen === 'profile' && <>
+            <button className="back-link" onClick={() => navigate(profileBackScreen.current)}><ArrowLeft size={17} /> Назад</button>
+            <div className="page-heading"><h1>Мой профиль</h1></div>
+            {statsSession ? <ProfileSettings initData={statsSession} />
+              : <p className="form-hint">Открой XEINTY в Telegram, чтобы создать или изменить профиль.</p>}
           </>}
           {screen === 'friends' && <>
             <button className="back-link" onClick={() => navigate('more')}><ArrowLeft size={17} /> Ещё</button>
@@ -1247,7 +1327,16 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
           {screen === 'templates' && <>
             <button className="back-link" onClick={() => navigate('more')}><ArrowLeft size={17} /> Ещё</button>
             <div className="page-heading"><div><h1>Шаблоны публикаций</h1></div></div>
-            <CaptionTemplates templates={captionPreferences.templates} onChange={(templates) => setCaptionPreferences((current) => ({ ...current, templates }))} />
+            <YoutubePresetEditor presets={youtubePresets} onChange={changeYoutubePresets} />
+            <CaptionTemplates templates={captionPreferences.templates} defaults={captionPreferences.defaults}
+              onChange={(templates) => setCaptionPreferences((current) => {
+                const defaults = { ...current.defaults }
+                for (const platform of ['telegram', 'youtube'] as const) {
+                  if (!templates.some(({ id, text }) => id === defaults[platform] && !text.includes("{{биты}}"))) delete defaults[platform]
+                }
+                return { ...current, templates, defaults }
+              })}
+              onDefaultChange={(platform, id) => setCaptionPreferences((current) => ({ ...current, defaults: { ...current.defaults, [platform]: id } }))} />
           </>}
           {screen === 'import' && <>
             <button className="back-link" onClick={() => navigate(isLoopmaker ? "loops" : "channels")}><ArrowLeft size={17} /> {isLoopmaker ? "Лупы" : "Каналы"}</button>
@@ -1275,6 +1364,10 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
             </button><section className="detail-hero"><Cover beat={selected} className="detail-cover" /><div className="detail-identity"><div className="eyebrow">{selected.isDemo ? 'Демо-проект' : selected.status}</div><h1>{selected.title}</h1><p>{selected.tags}</p>{detailMetadata.length > 0 && <div className="meta-row"><span>{detailMetadata[0]}</span>{detailMetadata[1] && <><i aria-hidden="true" /><span>{detailMetadata[1]}</span></>}</div>}<div className="detail-audio">{selected.audioUrl ? <><FileAudio2 size={17} /><span>{selected.audioName}</span>{trackPlayButton(selected)}</> : selected.telegramSourceUrl ? <>{sourcePostLink(selected.telegramSourceUrl)}{canPlay(selected) && trackPlayButton(selected)}</> : <><Music2 size={18} /><span>{selected.isDemo ? 'Аудио для этого демо-бита не загружено' : 'Аудиофайл не добавлен'}</span></>}</div></div></section>
             <div className="detail-tabs" role="tablist" aria-label="Разделы бита">{detailTabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
             {tab === 'data' && <div className="detail-section" key="data"><div className="section-intro"><h2>Данные записи</h2><p>Изменения сохраняются автоматически.</p></div><div className="data-card data-card--editable"><label className="field"><span>НАЗВАНИЕ</span><input aria-label="Название записи" maxLength={120} value={selected.title} onChange={(event) => updateBeat({ title: event.target.value })} /></label><label className="field"><span>ТЕМП (BPM)</span><input aria-label="Темп BPM" type="number" min="1" max="300" value={selected.bpm === '—' ? '' : selected.bpm} onChange={(event) => updateBeat({ bpm: event.target.value || '—' })} /></label><div className="field"><span>ТОНАЛЬНОСТЬ</span><KeyPicker value={selected.key} label="Тональность бита" onChange={(key) => updateBeat({ key })} onCommit={(value) => { const key = normalizeMusicKey(value); if (key !== null) updateBeat({ key: key || "—" }); else { updateBeat({ key: "—" }); notify("Не распознал тональность; выбери вариант из списка.") } }} /></div><label className="field"><span>ТЕГИ</span><input aria-label="Теги бита" value={selected.tags} onChange={(event) => updateBeat({ tags: event.target.value })} /></label></div>
+              {creativeMode === 'producer' && statsSession && selected.cloud && !selected.isDemo &&
+                <ProfileBeatVisibility key={selected.id} initData={statsSession} beatId={selected.id} listed={Boolean(selected.listedOnProfile)}
+                  openProfile={() => navigate("profile")} onChange={(listedOnProfile) => setBeats((records) => records.map((beat) =>
+                    beat.id === selected.id ? { ...beat, listedOnProfile } : beat))} />}
               {creativeMode === 'producer' && statsSession && selected.cloud && <BeatLoopAuthor key={selected.id}
                 initData={statsSession} beatId={selected.id} authorId={selected.loopAuthorId}
                 openContacts={() => navigate('friends')} onSaved={(loopAuthorId) =>

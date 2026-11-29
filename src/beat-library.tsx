@@ -32,21 +32,28 @@ function searchText(value: string) {
 
 const explicitTempo = /(?<![\p{L}\p{N}])(?<!\d[.,])(\d{1,3})\s*(?:bpm|бпм)(?![\p{L}\p{N}])/iu
 
+const tempoRange = /(?<![\p{L}\p{N}])(?<!\d[.,])(\d{1,3})\s*[-–—]\s*(\d{1,3})(?:\s*(?:bpm|бпм))?(?![\p{L}\p{N}]|[.,]\d)/iu
+
 export function matchBeats<T extends SearchableBeat>(beats: T[], query: string): T[] {
   const normalizedQuery = query.normalize('NFKC')
-  const tempoMatch = normalizedQuery.match(explicitTempo)
-  const tempo = tempoMatch ? Number(tempoMatch[1]) : undefined
-  const remainder = normalizedQuery.replace(explicitTempo, ' ')
+  const range = normalizedQuery.match(tempoRange)
+  const tempoMatch = range ?? normalizedQuery.match(explicitTempo)
+  const first = Number(tempoMatch?.[1])
+  const last = range ? Number(range[2]) : first
+  const remainder = tempoMatch ? normalizedQuery.replace(tempoMatch[0], ' ') : normalizedQuery
   const text = searchText(remainder)
-  if (tempo === undefined && !text) return beats
+  if (!tempoMatch && !text) return beats
 
   const terms = text ? text.split(/\s+/) : []
   const key = normalizeMusicKey(remainder)
   return beats.filter((beat) => {
-    if (tempo !== undefined && (!beat.bpm.trim() || Number(beat.bpm) !== tempo)) return false
+    if (tempoMatch) {
+      const bpm = Number(beat.bpm)
+      if (!Number.isFinite(bpm) || bpm <= 0 || bpm < Math.min(first, last) || bpm > Math.max(first, last)) return false
+    }
     if (key) {
       const matchingKey = normalizeMusicKey(beat.key) === key
-      if (tempo !== undefined || matchingKey) return matchingKey
+      if (tempoMatch || matchingKey) return matchingKey
     }
     const searchable = searchText([beat.title, beat.audioName, beat.tags, beat.key, beat.bpm + ' bpm'].filter(Boolean).join(' '))
     return terms.every((term) => searchable.includes(term))
@@ -79,7 +86,7 @@ export function BeatSearch({ value, onChange, label = 'Поиск аудио' }:
 }) {
   return <div className="beat-search">
     <Search size={16} aria-hidden="true" />
-    <input type="search" aria-label={label} placeholder="Название, тег, BPM или тональность"
+    <input type="search" aria-label={label} placeholder="Название, тег, тональность или 140–150 BPM"
       value={value} onChange={(event) => onChange(event.currentTarget.value)} />
     {value && <button type="button" aria-label="Очистить поиск" onClick={() => onChange('')}><X size={16} aria-hidden="true" /></button>}
   </div>

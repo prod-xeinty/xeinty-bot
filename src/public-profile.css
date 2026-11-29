@@ -1,0 +1,20 @@
+:root { color-scheme: dark; color: #f4f4f2; background: #0d0d0e; font-family: system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.producer-page { width: min(100% - 36px, 680px); margin: clamp(24px, 8vw, 70px) auto; overflow-wrap: anywhere; }
+.producer-wordmark { margin: 0 0 22px; font-weight: 750; font-size: 13px; letter-spacing: .22em; }
+.producer-header { border-radius: 24px; border: 1px solid #434345; padding: clamp(22px, 6vw, 44px); background: linear-gradient(150deg, #282829, #181819 70%); }
+.producer-avatar { display: grid; width: 56px; height: 56px; place-items: center; border-radius: 16px; background: #e5e5e2; color: #181818; font-weight: 750; }
+.producer-handle, .producer-catalog small { color: #b7b7ba; }
+.producer-header h1 { margin: 6px 0 12px; font-size: clamp(2rem, 7vw, 3.7rem); line-height: 1.06; letter-spacing: -.05em; }
+.producer-bio { max-width: 52ch; white-space: pre-wrap; line-height: 1.55; }
+.producer-handle { margin: 16px 0 0; font-size: .875rem; }
+.producer-catalog { margin-top: 28px; }
+.producer-catalog h2 { font-size: 1.25rem; }
+.producer-catalog ul { list-style: none; padding: 0; margin: 0 0 14px; border-top: 1px solid #ffffff24; }
+.producer-catalog li { padding: 15px 6px; border-bottom: 1px solid #ffffff24; display: flex; align-items: center; gap: 12px; }
+.producer-catalog li svg { flex: none; color: #b7b7ba; }
+.producer-catalog li div { display: grid; gap: 3px; min-width: 0; }
+.producer-button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: inherit; font-weight: 650; text-decoration: none; color: inherit; background: #ffffff10; border: 1px solid #ffffff38; border-radius: 10px; }
+.producer-button:hover { background: #ffffff1f; }
+.producer-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
