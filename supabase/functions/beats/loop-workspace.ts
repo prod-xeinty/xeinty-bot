@@ -1,3 +1,4 @@
+import { profileSlugPattern } from './profile-format.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { parseChannelPost } from './telegram-import.ts'
 
@@ -5,7 +6,7 @@ const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const isId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value)
 const fail = (error: string, status = 400) => ({ data: { error }, status })
 const loopColumns = 'id,title,bpm,musical_key,telegram_source_url'
-const producerColumns = 'id,name,channel,telegram_chat'
+const producerColumns = 'id,name,channel,telegram_chat,profile_slug'
 const workColumns = 'id,title,loop_ids,producer_ids,release_url,audio_inbox_id'
 const inboxColumns = 'id,loop_id,title,author_hint,release_url,audio_name'
 const ownerColumn = 'telegram_user_id'
@@ -87,7 +88,12 @@ export async function loopWorkspace(db: SupabaseClient, owner: number, body: Rec
     if (channel === undefined) return fail('Укажи @канал или ссылку на канал Telegram.')
     const chat = body.chat === undefined ? undefined : channelUrl(body.chat)
     if (body.chat !== undefined && chat === undefined) return fail('Укажи @ник или ссылку на личный чат Telegram.')
-    const producer = { name, channel, ...(chat !== undefined ? { telegram_chat: chat } : {}) }
+    const profileSlug = typeof body.profileSlug === "string" ? body.profileSlug.trim().toLowerCase() : undefined
+    if (body.profileSlug !== undefined && (profileSlug === undefined || (profileSlug && !profileSlugPattern.test(profileSlug)))) {
+      return fail('Проверь адрес профиля XEINTY.')
+    }
+    const producer = { name, channel, ...(chat !== undefined ? { telegram_chat: chat } : {}),
+      ...(profileSlug !== undefined ? { profile_slug: profileSlug || null } : {}) }
     const query = body.id === undefined
       ? db.from('loop_producers').insert({ ...producer, telegram_user_id: owner })
       : db.from('loop_producers').update(producer).eq(ownerColumn, owner).eq('id', body.id)

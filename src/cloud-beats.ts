@@ -1,4 +1,5 @@
 import type { StoredBeat } from './beat-store'
+import type { ProducerProfile, PublicProfile, PublicProfileBeat } from '../supabase/functions/beats/profile-format'
 
 const projectUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -35,6 +36,30 @@ async function requestBeatAction(initData: string, action: string, payload: Reco
 async function call<T>(initData: string, action: string, payload: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
   const response = await requestBeatAction(initData, action, payload, signal)
   return response.json().catch(() => ({})) as Promise<T>
+}
+
+export function getOwnProfile(initData: string, signal: AbortSignal) {
+  return call<{ profile: ProducerProfile | null }>(initData, 'profile-own', {}, signal)
+}
+
+export function saveOwnProfile(initData: string, profile: ProducerProfile) {
+  return call<{ profile: ProducerProfile }>(initData, 'profile-save', profile)
+}
+
+export function setProfileBeat(initData: string, beatId: string, listed: boolean) {
+  return call<{ listed: boolean }>(initData, 'profile-beat', { beatId, listed })
+}
+
+export async function getPublicProfile(slug: string, offset: number, signal?: AbortSignal) {
+  if (!projectUrl || !publishableKey) throw new Error('Публичные профили ещё не подключены.')
+  const params = new URLSearchParams({ u: slug, offset: String(offset) })
+  const response = await fetch(projectUrl + '/functions/v1/beats/public-profile?' + params, {
+    signal, cache: 'no-store', headers: { apikey: publishableKey },
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(result.error ?? 'Не удалось открыть профиль.'), { status: response.status })
+  if (!result.profile || !Array.isArray(result.beats)) throw new Error("Не удалось прочитать профиль.")
+  return result as { profile: PublicProfile; beats: PublicProfileBeat[]; next: number | null }
 }
 
 export async function loadTelegramAudioUrl(initData: string, beatId: string, signal: AbortSignal) {
@@ -206,7 +231,7 @@ export function deleteProducerDeal(initData: string, deal: ProducerDeal) {
 }
 
 export type LoopSource = { id: string; title: string; bpm: string; musical_key: string; telegram_source_url: string | null }
-export type LoopProducer = { id: string; name: string; channel: string | null; telegram_chat?: string | null }
+export type LoopProducer = { id: string; name: string; channel: string | null; telegram_chat?: string | null; profile_slug?: string | null }
 export type LoopWork = { id: string; title: string; loop_ids: string[]; producer_ids: string[]; release_url: string | null; audio_inbox_id?: string | null }
 export type LoopIncoming = {
   id: string; title: string; loop_id: string | null; author_hint: string | null; release_url: string | null; audio_name: string | null
@@ -235,7 +260,7 @@ export function loadContacts(initData: string, signal: AbortSignal) {
 export function saveLoopAuthor(initData: string, beatId: string, contactId: string | null) {
   return call<{ ok: boolean }>(initData, 'loop-author-save', { beatId, contactId })
 }
-export function saveLoopProducer(initData: string, producer: { id?: string; name: string; channel: string; chat?: string }) {
+export function saveLoopProducer(initData: string, producer: { id?: string; name: string; channel: string; chat?: string; profileSlug?: string }) {
   return call<{ producer: LoopProducer }>(initData, 'loop-producer-save', producer)
 }
 export function saveLoopWork(initData: string, work: { id?: string; inboxId?: string; title: string; loopIds: string[]; producerIds: string[]; releaseUrl: string }) {
