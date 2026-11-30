@@ -46,8 +46,12 @@ export function saveOwnProfile(initData: string, profile: ProducerProfile) {
   return call<{ profile: ProducerProfile }>(initData, 'profile-save', profile)
 }
 
-export function setProfileBeat(initData: string, beatId: string, listed: boolean, sold: boolean, audioPublic: boolean) {
-  return call<{ listed: boolean; sold: boolean; audioPublic: boolean }>(initData, 'profile-beat', { beatId, listed, sold, audioPublic })
+export function setProfileBeat(initData: string, beatId: string, listed: boolean, sold: boolean, audioPublic: boolean, coverPublic: boolean) {
+  return call<{ listed: boolean; sold: boolean; audioPublic: boolean; coverPublic: boolean }>(initData, 'profile-beat', { beatId, listed, sold, audioPublic, coverPublic })
+}
+
+export function publicCoverUrl(slug: string, id: string) {
+  return projectUrl + '/functions/v1/beats/public-cover?' + new URLSearchParams({ u: slug, id })
 }
 
 export function publicAudioUrl(slug: string, id: string, download = false) {
@@ -223,6 +227,7 @@ export type SaleType = 'lease' | 'exclusive' | 'custom' | 'other'
 export type ProducerDeal = {
   id: string; title: string; contact: string; chat_url: string | null; amount_minor: number | null; currency: SaleCurrency
   notes: string; created_at: string; updated_at: string; completed_at: string | null
+  request_license?: 'MP3' | 'WAV' | 'Exclusive' | null
   beat_id: string | null; sale_type: SaleType | null; follow_up_on: string | null; follow_up_action: string | null
 }
 export type DealInput = {

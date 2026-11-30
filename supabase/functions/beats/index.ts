@@ -146,6 +146,18 @@ Deno.serve(async (request) => {
       const { streamTelegramAudio } = await import('./telegram-audio.ts')
       return await streamTelegramAudio(request, client, maxAudioSize, new Headers(responseHeaders(origin)))
     }
+    if ((request.method === 'GET' || request.method === 'HEAD') && pathname.endsWith('/beats/public-cover')) {
+      const params = new URL(request.url).searchParams
+      const { publicTrack } = await import('./producer-profile.ts')
+      const db = client()
+      const entry = await publicTrack(db, params.get('u') ?? '', params.get('id') ?? '')
+      const headers = new Headers({ ...responseHeaders(origin), 'cache-control': 'no-store' })
+      if (!entry?.beat.profile_cover_public || !entry.beat.cover_path) return new Response(null, { status: 404, headers })
+      const { data, error } = await db.storage.from(bucket).createSignedUrl(entry.beat.cover_path, 60)
+      if (error || !data) return new Response(null, { status: 404, headers })
+      headers.set('location', data.signedUrl)
+      return new Response(null, { status: 307, headers })
+    }
     if ((request.method === 'GET' || request.method === 'HEAD') && pathname.endsWith('/beats/public-audio')) {
       const params = new URL(request.url).searchParams
       const { publicTrack } = await import('./producer-profile.ts')
@@ -219,7 +231,7 @@ Deno.serve(async (request) => {
         return {
           id: beat.id, createdAt: Date.parse(beat.created_at), title: beat.title,
           bpm: beat.bpm, key: beat.musical_key, tags: beat.tags, status: beat.status,
-          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, listedOnProfile: beat.listed_on_profile, soldExclusive: beat.sold_exclusive, profileAudioPublic: beat.profile_audio_public, loopAuthorId: beat.loop_author_id,
+          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, listedOnProfile: beat.listed_on_profile, soldExclusive: beat.sold_exclusive, profileAudioPublic: beat.profile_audio_public, profileCoverPublic: beat.profile_cover_public, loopAuthorId: beat.loop_author_id,
           coverUrl: cover.data?.signedUrl, telegramSourceUrl: beat.telegram_source_url, telegramSourceDate: beat.telegram_source_date,
           telegramCaption: beat.telegram_caption, youtubeDescription: beat.youtube_description,
           youtubeTitle: beat.youtube_title, youtubeKeywords: beat.youtube_keywords, telegramLink: beat.telegram_link,

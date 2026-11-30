@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, ExternalLink, MessageCircle, Plus } from 'lucide-react'
+import { LicenseExport } from './license-export'
 import { Dropdown } from './choice-menu'
 import { deleteProducerDeal, loadProducerDeals, saveProducerDeal, type DealInput, type ProducerDeal, type SaleCurrency } from './cloud-beats'
 
@@ -70,6 +71,7 @@ export function ProducerSales({ initData, openChat, beat, library, moreLibrary, 
   const [today, setToday] = useState(localDay)
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<Draft>()
+  const [exporting, setExporting] = useState<ProducerDeal>()
   const [confirm, setConfirm] = useState<string>()
   const formRef = useRef<HTMLFormElement>(null)
   const working = useRef(false)
@@ -178,6 +180,7 @@ export function ProducerSales({ initData, openChat, beat, library, moreLibrary, 
       <div className="import-actions">
         {deal.chat_url && <ChatLink url={deal.chat_url} label="Открыть чат" open={openChat} />}
         {!beat && soldBeat && <button type="button" className="outline-button" disabled={locked} onClick={() => openBeat(soldBeat.id)}>Продажи бита</button>}
+        {complete && <button type="button" className="outline-button" disabled={locked || editing} onClick={() => setExporting(deal)}>PDF-лицензия</button>}
         {!editing && <button type="button" className="outline-button" disabled={locked} onClick={() => openForm(deal)}>Редактировать</button>}
         <button type="button" className="outline-button" disabled={locked || editing} onClick={() => void mutate(async () => {
           await persist({ ...inputFrom(deal), completed: !complete })
@@ -198,6 +201,10 @@ export function ProducerSales({ initData, openChat, beat, library, moreLibrary, 
   }
 
   return <div className="loop-workspace sales-workspace">
+    {exporting?.completed_at && <LicenseExport deal={exporting} title={libraryById.get(exporting.beat_id ?? '')?.title ?? exporting.title}
+      date={dates.format(Date.parse(exporting.completed_at))}
+      price={exporting.amount_minor === null ? '' : money[exporting.currency].format(exporting.amount_minor / 100)}
+      close={() => setExporting(undefined)} />}
     {beat ? <div className="section-intro"><h2>Продажи бита</h2></div> : <div className="page-heading"><h1>Продажи</h1></div>}
     {!initData ? <p className="form-hint">Открой XEINTY в Telegram, чтобы вести сделки.</p> : <>
       <div className="import-actions">

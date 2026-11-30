@@ -31,11 +31,19 @@ export async function publicProducerProfile(db: SupabaseClient, slug: string, of
   })
     .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + pageSize)
   if (listing.error) throw listing.error
-  const inbox = await db.from('loop_inbox_settings').select('telegram_user_id').eq('telegram_user_id', data.telegram_user_id).maybeSingle()
+  const page = (listing.data as { id: string; title: string; bpm: string; musical_key: string; tags: string; is_loop_source: boolean; playable: boolean }[]).slice(0, pageSize)
+  const [inbox, covers] = await Promise.all([
+    db.from('loop_inbox_settings').select('telegram_user_id').eq('telegram_user_id', data.telegram_user_id).maybeSingle(),
+    page.length ? db.from('beats').select('id').eq('telegram_user_id', data.telegram_user_id)
+      .eq('listed_on_profile', true).eq('profile_cover_public', true).eq('sold_exclusive', false)
+      .not('cover_path', 'is', null).in('id', page.map(({ id }) => id)) : { error: null, data: [] },
+  ])
   if (inbox.error) throw inbox.error
+  if (covers.error) throw covers.error
+  const artwork = new Set(covers.data.map(({ id }) => id))
   return { data: {
     profile: { slug: data.slug, name: data.display_name, bio: data.bio, contact: data.contact, acceptsBeats: Boolean(inbox.data) },
-    beats: (listing.data as { id: string; title: string; bpm: string; musical_key: string; tags: string; is_loop_source: boolean; playable: boolean }[]).slice(0, pageSize).map((beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.musical_key, tags: beat.tags, loop: beat.is_loop_source, playable: beat.playable })),
+    beats: page.map((beat) => ({ id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.musical_key, tags: beat.tags, loop: beat.is_loop_source, playable: beat.playable, artwork: artwork.has(beat.id) })),
     next: listing.data.length > pageSize ? offset + pageSize : null,
   }, status: 200 }
 }
@@ -92,7 +100,7 @@ export async function producerProfileAction(db: SupabaseClient, owner: number, b
   }
 
   if (body.action === 'profile-beat') {
-    if (typeof body.beatId !== 'string' || !uuid.test(body.beatId) || typeof body.listed !== 'boolean' || (body.audioPublic !== undefined && typeof body.audioPublic !== 'boolean') || (body.sold !== undefined && typeof body.sold !== 'boolean') || (body.listed && body.sold === true)) {
+    if (typeof body.beatId !== 'string' || !uuid.test(body.beatId) || typeof body.listed !== 'boolean' || (body.coverPublic !== undefined && typeof body.coverPublic !== 'boolean') || (body.audioPublic !== undefined && typeof body.audioPublic !== 'boolean') || (body.sold !== undefined && typeof body.sold !== 'boolean') || (body.listed && body.sold === true)) {
       return fail('Проверь выбранный бит.')
     }
     if (body.listed) {
@@ -100,11 +108,11 @@ export async function producerProfileAction(db: SupabaseClient, owner: number, b
       if (error) throw error
       if (!data) return fail('Сначала создай профиль.', 409)
     }
-    const { data, error } = await db.from('beats').update({ listed_on_profile: body.listed, ...(typeof body.sold === 'boolean' ? { sold_exclusive: body.sold } : {}), ...(typeof body.audioPublic === 'boolean' ? { profile_audio_public: body.listed && body.audioPublic } : {}) })
+    const { data, error } = await db.from('beats').update({ listed_on_profile: body.listed, ...(typeof body.sold === 'boolean' ? { sold_exclusive: body.sold } : {}), ...(typeof body.audioPublic === 'boolean' ? { profile_audio_public: body.listed && body.audioPublic } : {}), ...(typeof body.coverPublic === 'boolean' ? { profile_cover_public: body.listed && body.coverPublic } : {}) })
       .eq('id', body.beatId).eq('telegram_user_id', owner)
-      .select('listed_on_profile,sold_exclusive,profile_audio_public').maybeSingle()
+      .select('listed_on_profile,sold_exclusive,profile_audio_public,profile_cover_public').maybeSingle()
     if (error) throw error
-    return data ? { data: { listed: data.listed_on_profile, sold: data.sold_exclusive, audioPublic: data.profile_audio_public }, status: 200 } : fail('Бит не найден.', 404)
+    return data ? { data: { listed: data.listed_on_profile, sold: data.sold_exclusive, audioPublic: data.profile_audio_public, coverPublic: data.profile_cover_public }, status: 200 } : fail('Бит не найден.', 404)
   }
 
   return fail('Неизвестное действие.')
@@ -115,7 +123,7 @@ export async function publicTrack(db: SupabaseClient, slug: string, id: string) 
   const profile = await db.from('producer_profiles').select('telegram_user_id,contact').eq('slug', slug).eq('published', true).maybeSingle()
   if (profile.error) throw profile.error
   if (!profile.data) return null
-  const beat = await db.from('beats').select('id,title,is_loop_source,audio_path,profile_audio_public').eq('telegram_user_id', profile.data.telegram_user_id)
+  const beat = await db.from('beats').select('id,title,is_loop_source,audio_path,cover_path,profile_audio_public,profile_cover_public').eq('telegram_user_id', profile.data.telegram_user_id)
     .eq('id', id).eq('listed_on_profile', true).eq('sold_exclusive', false).maybeSingle()
   if (beat.error) throw beat.error
   return beat.data ? { profile: profile.data, beat: beat.data } : null
