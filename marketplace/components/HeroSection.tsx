@@ -2,24 +2,18 @@
 
 import Image from 'next/image';
 import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
-import { ArrowDown, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface HeroSectionProps {
   beatCount: number;
   producerCount: number;
-  ambientOn: boolean;
-  isPlayerOpen: boolean;
-  onToggleAmbient: () => void;
   onHoverCtaChange: (hovered: boolean) => void;
 }
 
 export default function HeroSection({
   beatCount,
   producerCount,
-  ambientOn,
-  isPlayerOpen,
-  onToggleAmbient,
   onHoverCtaChange,
 }: HeroSectionProps) {
   return (
@@ -33,7 +27,7 @@ export default function HeroSection({
         transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
         className="flex max-w-5xl -translate-y-2 flex-col items-center text-center"
       >
-        <div className="mb-5 flex flex-col items-center gap-3">
+        <div className="mb-5 flex flex-col items-center">
           <Image
             src={xeintyLogo}
             alt="Логотип"
@@ -43,9 +37,6 @@ export default function HeroSection({
             referrerPolicy="no-referrer"
             className="h-14 w-14 md:h-[68px] md:w-[68px] object-contain drop-shadow-[0_0_24px_rgba(255,255,255,0.22)]"
           />
-          <p className="font-mono text-xs tracking-[0.22em] text-white/65 uppercase">
-            Beat Marketplace
-          </p>
         </div>
 
         <h1 className="font-display text-[clamp(58px,11vw,148px)] leading-[0.92] font-normal tracking-[-0.012em] text-white uppercase [text-wrap:balance] drop-shadow-[0_18px_52px_rgba(0,0,0,0.85)]">
@@ -53,7 +44,7 @@ export default function HeroSection({
         </h1>
 
         <p className="mt-8 max-w-2xl text-[17px] leading-[1.48] text-zinc-200/85 [text-wrap:balance] md:text-[20px]">
-          Монохромный маркетплейс авторских битов.
+          Маркетплейс авторских битов.
           <br />
           Находи звук и забирай лицензию напрямую от продюсера.
         </p>
@@ -99,37 +90,6 @@ export default function HeroSection({
           </span>
         </div>
       </motion.div>
-
-      <div
-        className={`absolute right-5 left-5 flex items-center justify-center gap-4 text-[11.5px] font-medium tracking-[0.16em] text-white/80 uppercase md:right-11 md:bottom-10 md:left-auto md:justify-end ${
-          isPlayerOpen ? 'bottom-24' : 'bottom-8'
-        }`}
-      >
-        <span>Скролль к витрине</span>
-        <span aria-hidden="true" className="block h-6 w-px bg-white/30" />
-        <button
-          type="button"
-          onClick={onToggleAmbient}
-          aria-pressed={ambientOn}
-          aria-label={
-            ambientOn
-              ? 'Выключить ночной эмбиент-синт'
-              : 'Включить ночной эмбиент-синт'
-          }
-          title={
-            ambientOn
-              ? 'Выключить ночной эмбиент-синт'
-              : 'Включить ночной эмбиент-синт'
-          }
-          className="glass-control grid h-9 w-9 place-items-center rounded-full text-white transition-colors duration-200 hover:border-white/50 hover:bg-white/15"
-        >
-          {ambientOn ? (
-            <Volume2 className="h-4 w-4 text-white" strokeWidth={1.8} />
-          ) : (
-            <VolumeX className="h-4 w-4 text-white/75" strokeWidth={1.6} />
-          )}
-        </button>
-      </div>
     </section>
   );
 }

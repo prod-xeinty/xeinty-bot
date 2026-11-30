@@ -6,7 +6,6 @@ import { Plus, ShoppingBag } from 'lucide-react';
 
 interface HeaderProps {
   scrolled: boolean;
-  isPlaying: boolean;
   cartCount: number;
   onOpenCart: () => void;
   onOpenUpload: () => void;
@@ -14,7 +13,6 @@ interface HeaderProps {
 
 export default function Header({
   scrolled,
-  isPlaying,
   cartCount,
   onOpenCart,
   onOpenUpload,
@@ -31,9 +29,7 @@ export default function Header({
         <a
           href="#hero"
           aria-label="На главную"
-          className={`inline-flex items-center gap-3 whitespace-nowrap shrink-0 transition-transform duration-200 hover:scale-105 ${
-            isPlaying ? 'eq-playing' : ''
-          }`}
+          className="inline-flex shrink-0 items-center transition-transform duration-200 hover:scale-105"
         >
           <Image
             src={xeintyLogo}
@@ -43,15 +39,6 @@ export default function Header({
             referrerPolicy="no-referrer"
             className="h-9 w-9 object-contain brightness-110 contrast-110"
           />
-          <span
-            aria-hidden="true"
-            className="hidden h-[15px] items-end gap-[2px] sm:inline-flex"
-          >
-            <span className="eq-bar-1 block h-[6px] w-[2px] origin-bottom rounded-full bg-white/55" />
-            <span className="eq-bar-2 block h-[14px] w-[2px] origin-bottom rounded-full bg-white" />
-            <span className="eq-bar-3 block h-[9px] w-[2px] origin-bottom rounded-full bg-white/65" />
-            <span className="eq-bar-4 block h-[12px] w-[2px] origin-bottom rounded-full bg-white/80" />
-          </span>
         </a>
 
         <nav

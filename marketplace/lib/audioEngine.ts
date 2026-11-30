@@ -32,10 +32,6 @@ class BeatAudioEngine {
   private htmlAudio: HTMLAudioElement | null = null;
   private htmlSource: MediaElementAudioSourceNode | null = null;
 
-  public ambientOn = false;
-  private ambientGain: GainNode | null = null;
-  private ambientOscs: OscillatorNode[] = [];
-
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (this.ctx) {
@@ -86,50 +82,6 @@ class BeatAudioEngine {
     }
   }
 
-  public setHoverMuffle(active: boolean): void {
-    if (!this.ctx || !this.filter) return;
-    const target = active ? 360 : 18000;
-    this.filter.frequency.setTargetAtTime(target, this.ctx.currentTime, 0.16);
-  }
-
-  public toggleAmbient(): boolean {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.filter) return false;
-
-    if (this.ambientOn) {
-      this.ambientOn = false;
-      if (this.ambientGain) {
-        this.ambientGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35);
-      }
-      return false;
-    }
-
-    this.ambientOn = true;
-    if (!this.ambientGain) {
-      this.ambientGain = ctx.createGain();
-      this.ambientGain.gain.value = 0.0001;
-      const ambFilter = ctx.createBiquadFilter();
-      ambFilter.type = 'lowpass';
-      ambFilter.frequency.value = 520;
-      this.ambientGain.connect(ambFilter);
-      ambFilter.connect(this.filter);
-
-      [55, 82.41, 110.2, 164.81].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
-        osc.frequency.value = freq;
-        const g = ctx.createGain();
-        g.gain.value = idx === 0 ? 0.22 : 0.09;
-        osc.connect(g);
-        g.connect(this.ambientGain!);
-        osc.start();
-        this.ambientOscs.push(osc);
-      });
-    }
-    this.ambientGain.gain.setTargetAtTime(0.24, ctx.currentTime, 0.5);
-    return true;
-  }
-
   public playBeat(beat: Beat): boolean {
     const ctx = this.ensureContext();
     if (!ctx || !this.filter) return false;
@@ -144,9 +96,6 @@ class BeatAudioEngine {
     this.isPlaying = true;
     this.elapsed = 0;
 
-    if (this.ambientOn) {
-      this.toggleAmbient();
-    }
 
     if (beat.audioUrl) {
       this.htmlAudio = new Audio(beat.audioUrl);
