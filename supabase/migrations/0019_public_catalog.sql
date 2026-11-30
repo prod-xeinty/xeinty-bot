@@ -25,8 +25,7 @@ language sql stable set search_path = '' as $catalog$
     and (p_tags = '' or strpos(lower(b.tags), lower(p_tags)) > 0)
     and (p_key = '' or b.musical_key = p_key)
     and ((p_min is null and p_max is null) or
-      case when b.bpm ~ '^[0-9]{1,3}
-
+      case when b.bpm ~ '^[0-9]{1,3}$'
         then b.bpm::integer between coalesce(p_min, 1) and coalesce(p_max, 300)
         else false end)
 $catalog$;
