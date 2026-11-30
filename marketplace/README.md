@@ -19,8 +19,27 @@ In Supabase Auth, enable email and password, keep email confirmation enabled, an
 
 The personal profile saves its display name to the signed-in account's user metadata. It does not grant producer privileges or modify the Telegram application's data.
 
-### Quick sign-in
+### Sign in with Yandex ID
 
-Enable Google under Supabase Auth → Sign In / Providers and enter a Web OAuth Client ID and Secret there. For the Google OAuth client use `https://prod-xeinty.github.io` as the application origin and the callback URL shown in the Supabase provider settings as the authorized redirect URI. Keep the marketplace profile address in the Supabase redirect allowlist. The app enables the Google button based on the project's public Auth settings.
+1. In [Yandex OAuth](https://oauth.yandex.ru/) register a web application for signing in to a third-party service. Enable the `login:info` permission only.
+2. In Supabase **Authentication → Sign In / Providers** add a custom OAuth2 provider using manual configuration:
+
+   | Field | Value |
+   | --- | --- |
+   | Identifier | `custom:yandex` |
+   | Client ID / Client Secret | Values from Yandex OAuth |
+   | Authorization URL | `https://oauth.yandex.ru/authorize` |
+   | Token URL | `https://oauth.yandex.ru/token` |
+   | UserInfo URL | `https://uszbngzvyvsgbqpibigd.supabase.co/functions/v1/marketplace-yandex-userinfo` |
+   | Scopes | `login:info` |
+   | Email optional | Enabled |
+   | PKCE | Enabled |
+
+3. Copy the callback shown in the Supabase provider settings into the list of Yandex Redirect URIs. In **Supabase Auth → URL Configuration**, allow `https://prod-xeinty.github.io/xeinty-bot/marketplace/profile/` as an additional redirect URL.
+4. Deploy the `marketplace-yandex-userinfo` Edge Function if it is not already deployed. Disable the Supabase JWT check for this function: it validates Yandex access tokens at Yandex and accepts identities only for the configured Client ID. Once the provider and both redirects are configured, set `MARKETPLACE_YANDEX_CLIENT_ID` in **Edge Functions → Secrets** to the Yandex Client ID. The button becomes available without rebuilding Pages. Do not put the Client Secret in the site or in the Edge Function.
+
+Yandex sign-in requests the display name and a per-app Yandex identifier. It does not use or link email addresses. Users still select their marketplace role in their profile after signing in. Email and password remain a separate sign-in method.
+
+[Supabase custom providers](https://supabase.com/docs/guides/auth/custom-oauth-providers) · [Yandex OAuth app setup](https://yandex.ru/dev/id/doc/ru/register-client)
 
 The artist / producer choice is self-declared account metadata for the interface. It must not be used as server-side authorization for publishing, purchases or payment operations.

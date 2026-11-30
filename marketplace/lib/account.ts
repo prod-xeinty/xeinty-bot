@@ -44,13 +44,12 @@ export function getAccountRole(value: unknown): AccountRole | null {
   return value === 'artist' || value === 'producer' ? value : null;
 }
 
-export async function isGoogleEnabled(signal: AbortSignal): Promise<boolean> {
+export async function isYandexEnabled(signal: AbortSignal): Promise<boolean> {
   if (!url || !key) return false;
-  const response = await fetch(new URL('/auth/v1/settings', url), {
-    headers: { apikey: key },
+  const response = await fetch(new URL('/functions/v1/marketplace-yandex-userinfo?status=1', url), {
     signal,
   });
   if (!response.ok) return false;
-  const settings: { external?: { google?: boolean } } = await response.json();
-  return settings.external?.google === true;
+  const settings: { enabled?: boolean } = await response.json();
+  return settings.enabled === true;
 }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AudioLines, LogOut, Mic2, UserRound } from 'lucide-react';
-import { ACCOUNT_ROLES, accountClient, getAccountRole, getConfirmationUrl, isGoogleEnabled, useMarketplaceAccount, type AccountRole } from '@/lib/account';
+import { ACCOUNT_ROLES, accountClient, getAccountRole, getConfirmationUrl, isYandexEnabled, useMarketplaceAccount, type AccountRole } from '@/lib/account';
 import { motion, useReducedMotion } from 'motion/react';
 
 export type AccountMode = 'login' | 'register' | 'profile';
@@ -56,29 +56,29 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
   const user = session?.user;
   const reduceMotion = useReducedMotion();
   const accountRole = getAccountRole(user?.user_metadata.account_role);
-  const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
+  const [yandexAvailable, setYandexAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (mode === 'profile' || user) return;
     const controller = new AbortController();
-    void isGoogleEnabled(controller.signal).then(
-      (available) => { if (!controller.signal.aborted) setGoogleAvailable(available); },
-      () => { if (!controller.signal.aborted) setGoogleAvailable(false); },
+    void isYandexEnabled(controller.signal).then(
+      (available) => { if (!controller.signal.aborted) setYandexAvailable(available); },
+      () => { if (!controller.signal.aborted) setYandexAvailable(false); },
     );
     return () => controller.abort();
   }, [mode, user]);
 
-  async function signInWithGoogle() {
-    if (!accountClient || !googleAvailable || busy) return;
+  async function signInWithYandex() {
+    if (!accountClient || !yandexAvailable || busy) return;
     setBusy(true);
     setError('');
     try {
       const { error: failure } = await accountClient.auth.signInWithOAuth({
-        provider: 'google',
+        provider: 'custom:yandex',
         options: { redirectTo: getConfirmationUrl() },
       });
       if (!failure) return;
-      setError('Не удалось начать вход через Google.');
+      setError('Не удалось начать вход через Яндекс ID.');
     } catch {
       setError('Не удалось связаться с сервером. Попробуйте снова.');
     }
@@ -186,11 +186,11 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
         {user && mode !== 'profile' && <Link href="/profile/" className={primary + ' mt-6'}>Открыть профиль</Link>}
         {showForm && mode !== 'profile' && (
           <div className="mt-5 grid gap-3">
-            <button type="button" onClick={signInWithGoogle} className={button + ' w-full'} disabled={busy || googleAvailable !== true} aria-describedby={googleAvailable === false ? 'google-auth-status' : undefined}>
-              <span className="grid size-[18px] place-items-center rounded-full border border-current text-[12px] font-bold" aria-hidden="true">G</span>
-              Продолжить с Google
+            <button type="button" onClick={signInWithYandex} className={button + ' w-full'} disabled={busy || yandexAvailable !== true} aria-describedby={yandexAvailable === false ? 'yandex-auth-status' : undefined}>
+              <span className="grid size-[18px] place-items-center rounded-full border border-current text-[12px] font-bold" aria-hidden="true">Я</span>
+              Продолжить с Яндекс ID
             </button>
-            {googleAvailable === false && <p id="google-auth-status" className="text-center text-xs text-zinc-400">Google пока недоступен. Можно войти по почте.</p>}
+            {yandexAvailable === false && <p id="yandex-auth-status" className="text-center text-xs text-zinc-400">Яндекс ID пока недоступен. Можно войти по почте.</p>}
             <div className="flex items-center gap-3 text-xs text-zinc-400 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">или через почту</div>
           </div>
         )}
@@ -204,7 +204,7 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
               </label>
             )}
             {mode === 'profile' ? (
-              <div className="text-sm"><p className="text-zinc-400">Электронная почта</p><p className="break-all text-white">{user?.email}</p></div>
+              user?.email && <div className="text-sm"><p className="text-zinc-400">Электронная почта</p><p className="break-all text-white">{user.email}</p></div>
             ) : (
               <>
                 <label className="text-sm text-zinc-200">Электронная почта
