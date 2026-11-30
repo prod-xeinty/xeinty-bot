@@ -1,11 +1,14 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
-import { Plus, ShoppingBag } from 'lucide-react';
+import { Plus, ShoppingBag, UserRound } from 'lucide-react';
 
 interface HeaderProps {
   scrolled: boolean;
+  signedIn: boolean;
   cartCount: number;
   onOpenCart: () => void;
   onOpenUpload: () => void;
@@ -13,10 +16,13 @@ interface HeaderProps {
 
 export default function Header({
   scrolled,
+  signedIn,
   cartCount,
   onOpenCart,
   onOpenUpload,
 }: HeaderProps) {
+  const pathname = usePathname();
+  const sections = [{ path: '/beats/', label: 'Биты' }, { path: '/producers/', label: 'Продюсеры' }, { path: '/licenses/', label: 'Лицензии' }];
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
@@ -25,9 +31,8 @@ export default function Header({
           : 'border-b border-white/[0.08] bg-[#050506]/45 py-4 px-5 md:py-5 md:px-11'
       }`}
     >
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8">
-        <a
-          href="#hero"
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-2 md:flex-nowrap md:gap-8">
+        <Link href="/"
           aria-label="На главную"
           className="inline-flex shrink-0 items-center transition-transform duration-200 hover:scale-105"
         >
@@ -39,33 +44,21 @@ export default function Header({
             referrerPolicy="no-referrer"
             className="h-9 w-9 object-contain brightness-110 contrast-110"
           />
-        </a>
+        </Link>
 
         <nav
           aria-label="Основная навигация"
-          className="hidden md:flex items-center gap-10 text-[13px] font-medium tracking-[0.16em] text-white/70 uppercase"
+          className="order-last flex w-full basis-full items-center gap-5 overflow-x-auto text-[12px] font-medium uppercase tracking-[0.1em] text-white/70 md:order-none md:w-auto md:basis-auto md:gap-8"
         >
-          <a
-            href="#catalog"
-            className="whitespace-nowrap shrink-0 transition-colors duration-200 hover:text-white hover:underline underline-offset-4"
-          >
-            Биты
-          </a>
-          <a
-            href="#producers"
-            className="whitespace-nowrap shrink-0 transition-colors duration-200 hover:text-white hover:underline underline-offset-4"
-          >
-            Продюсеры
-          </a>
-          <a
-            href="#licenses"
-            className="whitespace-nowrap shrink-0 transition-colors duration-200 hover:text-white hover:underline underline-offset-4"
-          >
-            Лицензии
-          </a>
+          {sections.map(({ path, label }) => {
+            const active = pathname === path.slice(0, -1) || pathname.startsWith(path);
+            return <Link key={path} href={path} aria-current={active ? 'page' : undefined} className={active ? 'shrink-0 text-white underline underline-offset-4' : 'shrink-0 hover:text-white'}>{label}</Link>;
+          })}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+
+        <div className="flex shrink-0 items-center gap-2">
+          <Link href={signedIn ? '/profile/' : '/login/'} aria-label={signedIn ? 'Мой профиль' : 'Войти'} className="glass-control inline-flex size-10 items-center justify-center rounded-xl text-white hover:bg-white/10"><UserRound className="size-[18px]" aria-hidden="true" /></Link>
           <button
             type="button"
             onClick={onOpenCart}

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import MarketplaceClient from '@/components/MarketplaceClient';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
   title: 'XEINTY — Beat Marketplace',
@@ -38,7 +40,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning><Suspense><MarketplaceClient /></Suspense>{children}</body>
     </html>
   );
 }

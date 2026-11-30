@@ -40,6 +40,8 @@ jobs:
         working-directory: marketplace
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/marketplace
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.MARKETPLACE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.MARKETPLACE_SUPABASE_PUBLISHABLE_KEY || vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - run: mv marketplace/out dist/marketplace
       - uses: actions/upload-pages-artifact@v3
         with:

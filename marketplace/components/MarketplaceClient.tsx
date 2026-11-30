@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
-import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
 import { Search } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import AccountPanel from './AccountPanel';
+import { useMarketplaceAccount } from '@/lib/account';
 import SonicValleyCanvas from './SonicValleyCanvas';
 import Header from './Header';
 import HeroSection from './HeroSection';
@@ -35,8 +37,23 @@ import type {
 } from '@/lib/types';
 
 export default function MarketplaceClient() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [section = '', routeId] = pathname.split('/').filter(Boolean);
+  const { session } = useMarketplaceAccount();
+  const isHome = section === '';
+  const accountMode = section === 'login' || section === 'register' || section === 'profile' ? section : null;
+  const beatId = section === 'beats' ? routeId : undefined;
+  const producerId = section === 'producers' ? routeId : undefined;
+
+
   const [producers, setProducers] = useState<Producer[]>(INITIAL_PRODUCERS);
   const [beats, setBeats] = useState<Beat[]>(INITIAL_BEATS);
+  const detailBeat = beats.find((beat) => beat.id === beatId);
+  const detailBeatProducer = detailBeat && producers.find((producer) => producer.id === detailBeat.producerId);
+  const detailProducer = producers.find((producer) => producer.id === producerId);
+  const detailProducerBeats = detailProducer ? beats.filter((beat) => beat.producerId === detailProducer.id) : [];
+  const beatHref = (id: string) => INITIAL_BEATS.some((beat) => beat.id === id) ? '/beats/' + id + '/' : undefined;
 
   const [genreFilter, setGenreFilter] = useState<string>('Все');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -231,52 +248,46 @@ export default function MarketplaceClient() {
     [producers, showToast],
   );
 
-  const handleConfirmLicense = useCallback(
-    (beat: Beat, tierId: LicenseTierId) => {
-      const tier =
-        LICENSE_TIERS.find((t) => t.id === tierId) ?? LICENSE_TIERS[1];
-      const price = calculateLicensePrice(beat.price, tier.mult);
-      const producerName = producerMap.get(beat.producerId)?.name ?? 'XEINTY';
-      const newItem: CartItem = {
-        uid: `${beat.id}-${tier.id}-${Date.now()}`,
-        beatId: beat.id,
-        title: beat.title,
-        producerName,
-        tierId: tier.id,
-        tierName: tier.name,
-        price,
-      };
-      setCart((prev) => [...prev, newItem]);
-      setLastReceipt(null);
-      setLicenseBeatId(null);
-      showToast(`«${beat.title}» (${tier.name}) добавлен в корзину`);
-    },
-    [producerMap, showToast],
-  );
+  function handleConfirmLicense(beat: Beat, tierId: LicenseTierId) {
+    const tier =
+      LICENSE_TIERS.find((t) => t.id === tierId) ?? LICENSE_TIERS[1];
+    const price = calculateLicensePrice(beat.price, tier.mult);
+    const producerName = producerMap.get(beat.producerId)?.name ?? 'XEINTY';
+    const newItem: CartItem = {
+      uid: `${beat.id}-${tier.id}-${Date.now()}`,
+      beatId: beat.id,
+      title: beat.title,
+      producerName,
+      tierId: tier.id,
+      tierName: tier.name,
+      price,
+    };
+    setCart((prev) => [...prev, newItem]);
+    setLastReceipt(null);
+    setLicenseBeatId(null);
+    showToast(`«${beat.title}» (${tier.name}) добавлен в корзину`);
+  }
 
-  const handlePublishBeat = useCallback(
-    (input: UploadBeatInput) => {
-      const { beat, newProducer } = createBeatFromUpload(
-        input,
-        producers,
-        beats.length,
-      );
-      if (newProducer) {
-        setProducers((prev) => [newProducer, ...prev]);
-      }
-      setBeats((prev) => [beat, ...prev]);
-      setGenreFilter('Все');
-      setSearchQuery('');
-      setSortOption('newest');
-      setUploadOpen(false);
-      handlePlayToggle(beat);
-      showToast(`Бит «${beat.title}» опубликован в витрине`);
-      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
-    },
-    [producers, beats.length, handlePlayToggle, showToast],
-  );
+  function handlePublishBeat(input: UploadBeatInput) {
+    const { beat, newProducer } = createBeatFromUpload(
+      input,
+      producers,
+      beats.length,
+    );
+    if (newProducer) {
+      setProducers((prev) => [newProducer, ...prev]);
+    }
+    setBeats((prev) => [beat, ...prev]);
+    setGenreFilter('Все');
+    setSearchQuery('');
+    setSortOption('newest');
+    setUploadOpen(false);
+    handlePlayToggle(beat);
+    showToast(`Бит «${beat.title}» опубликован в витрине`);
+    router.push('/beats/');
+  }
 
-  const handleCheckout = useCallback(() => {
+  function handleCheckout() {
     if (cart.length === 0) return;
     const { total, discount } = calculateCartTotals(cart, promoApplied);
     const receipt: OrderReceipt = {
@@ -291,7 +302,7 @@ export default function MarketplaceClient() {
     setCart([]);
     setPromoApplied(false);
     showToast(`Заказ ${receipt.orderNumber} успешно оформлен`);
-  }, [cart, promoApplied, showToast]);
+  }
 
   const licenseBeat = beats.find((b) => b.id === licenseBeatId) ?? null;
   const licenseProducer = licenseBeat
@@ -308,6 +319,11 @@ export default function MarketplaceClient() {
     [beats, profileProducer],
   );
 
+  function openProducer(id: string) {
+    if (INITIAL_PRODUCERS.some((producer) => producer.id === id)) router.push('/producers/' + id + '/');
+    else setProfileProducerId(id);
+  }
+
   const showFeaturedSpotlight =
     Boolean(featuredBeat && featuredProducer) &&
     genreFilter === 'Все' &&
@@ -318,7 +334,7 @@ export default function MarketplaceClient() {
       data-playing={isPlaying ? 'true' : 'false'}
       className="relative min-h-screen text-[#f4f4f6]"
     >
-      <SonicValleyCanvas hoverDisperse={hoverDisperse} />
+      {isHome && <SonicValleyCanvas hoverDisperse={hoverDisperse} />}
 
       <div
         aria-hidden="true"
@@ -340,22 +356,24 @@ export default function MarketplaceClient() {
       )}
 
       <Header
-        scrolled={scrolled}
+        scrolled={scrolled || !isHome}
+        signedIn={Boolean(session)}
         cartCount={cart.length}
         onOpenCart={() => setCartOpen(true)}
         onOpenUpload={() => setUploadOpen(true)}
       />
 
       <main className="relative z-10 pb-32">
-        <HeroSection
+        {isHome && <HeroSection
           beatCount={beats.length}
           producerCount={producers.length}
           onHoverCtaChange={handleHoverCtaChange}
-        />
+        />}
 
+        {section === 'beats' && !beatId && (
         <section
           id="catalog"
-          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-24 pb-10 md:px-8"
+          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-10 md:px-8"
         >
           <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -363,12 +381,12 @@ export default function MarketplaceClient() {
                 01. Витрина
               </p>
               <h2 className="font-display text-4xl font-normal tracking-[0.01em] text-white uppercase md:text-[54px] md:leading-[0.98]">
-                Beat Marketplace
+                Биты
               </h2>
             </div>
             <p className="max-w-md text-[15px] leading-[1.55] text-zinc-400">
               Найди свой следующий бит и оформи лицензию напрямую у продюсера —
-              3D-долина оживает в такт 808-м.
+              слушай превью и сравнивай лицензии.
             </p>
           </div>
 
@@ -381,7 +399,7 @@ export default function MarketplaceClient() {
               progressRatio={currentBeatId === featuredBeat.id ? progress.ratio : 0}
               onPlayToggle={handlePlayToggle}
               onSeek={handleSeek}
-              onOpenProducer={(id) => setProfileProducerId(id)}
+              onOpenProducer={openProducer}
               onBuy={(id) => setLicenseBeatId(id)}
             />
           )}
@@ -481,6 +499,7 @@ export default function MarketplaceClient() {
                 return (
                   <BeatCard
                     key={beat.id}
+                    href={beatHref(beat.id)}
                     beat={beat}
                     producer={producer}
                     isCurrent={isCurrent}
@@ -489,7 +508,7 @@ export default function MarketplaceClient() {
                     onPlayToggle={handlePlayToggle}
                     onSeek={handleSeek}
                     onToggleLike={handleToggleLike}
-                    onOpenProducer={(id) => setProfileProducerId(id)}
+                    onOpenProducer={openProducer}
                     onBuy={(id) => setLicenseBeatId(id)}
                   />
                 );
@@ -497,10 +516,12 @@ export default function MarketplaceClient() {
             </div>
           )}
         </section>
+        )}
 
+        {section === 'producers' && !producerId && (
         <section
           id="producers"
-          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-24 pb-10 md:px-8"
+          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-10 md:px-8"
         >
           <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -523,15 +544,17 @@ export default function MarketplaceClient() {
                 key={producer.id}
                 producer={producer}
                 beatCount={beats.filter((b) => b.producerId === producer.id).length}
-                onOpen={(id) => setProfileProducerId(id)}
+                onOpen={openProducer}
               />
             ))}
           </div>
         </section>
+        )}
 
+        {section === 'licenses' && (
         <section
           id="licenses"
-          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-24 pb-12 md:px-8"
+          className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-12 md:px-8"
         >
           <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -599,28 +622,69 @@ export default function MarketplaceClient() {
             ))}
           </div>
         </section>
+        )}
+
+        {section === 'beats' && beatId && detailBeat && detailBeatProducer && (
+          <section className="mx-auto max-w-4xl px-5 pt-32 pb-10 md:pt-28">
+            <Link href="/beats/" className="mb-5 inline-block text-sm text-zinc-300 hover:text-white">← Все биты</Link>
+            <h1 className="mb-4 font-display text-4xl text-white uppercase">{detailBeat.title}</h1>
+            <FeaturedBeatCard
+              beat={detailBeat}
+              producer={detailBeatProducer}
+              isCurrent={currentBeatId === detailBeat.id}
+              isPlaying={currentBeatId === detailBeat.id && isPlaying}
+              progressRatio={currentBeatId === detailBeat.id ? progress.ratio : 0}
+              onPlayToggle={handlePlayToggle}
+              onSeek={handleSeek}
+              onOpenProducer={openProducer}
+              onBuy={setLicenseBeatId}
+            />
+          </section>
+        )}
+
+        {section === 'producers' && producerId && detailProducer && (
+          <section className="mx-auto max-w-[1360px] px-5 pt-32 pb-10 md:px-8 md:pt-28">
+            <Link href="/producers/" className="mb-5 inline-block text-sm text-zinc-300 hover:text-white">← Все продюсеры</Link>
+            <div className="glass-panel mb-6 rounded-2xl p-6">
+              <h1 className="font-display text-4xl text-white uppercase">{detailProducer.name}</h1>
+              <p className="mt-1 text-sm text-zinc-400">{detailProducer.city}</p>
+              <p className="mt-3 max-w-2xl text-zinc-200">{detailProducer.bio}</p>
+              {detailProducer.daw.length > 0 && <p className="mt-3 text-sm text-zinc-300">{detailProducer.daw.join(' · ')}</p>}
+              <button type="button" aria-pressed={detailProducer.followed} onClick={() => handleToggleFollow(detailProducer.id)} className="glass-control mt-4 min-h-10 rounded-xl px-4 text-sm text-white">
+                {detailProducer.followed ? 'Вы подписаны' : 'Подписаться'}
+              </button>
+            </div>
+            <h2 className="mb-4 font-display text-2xl text-white uppercase">Биты продюсера</h2>
+            {detailProducerBeats.length === 0 ? <p className="text-zinc-300">Битов пока нет.</p> : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {detailProducerBeats.map((beat) => (
+                  <BeatCard key={beat.id} beat={beat} producer={detailProducer} href={beatHref(beat.id)}
+                    isCurrent={currentBeatId === beat.id}
+                    isPlaying={currentBeatId === beat.id && isPlaying}
+                    progressRatio={currentBeatId === beat.id ? progress.ratio : 0}
+                    onPlayToggle={handlePlayToggle} onSeek={handleSeek} onToggleLike={handleToggleLike}
+                    onOpenProducer={openProducer} onBuy={setLicenseBeatId}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+
+        {accountMode && <AccountPanel key={accountMode} mode={accountMode} />}
 
         <footer className="mx-auto mt-10 flex max-w-[1360px] flex-wrap items-center justify-between gap-4 border-t border-white/10 px-5 pt-8 text-xs text-zinc-400 md:px-8">
-          <a href="#hero" aria-label="На главную" className="inline-flex items-center">
-            <Image
-              src={xeintyLogo}
-              alt="Логотип"
-              width={28}
-              height={28}
-              referrerPolicy="no-referrer"
-              className="h-7 w-7 object-contain opacity-90 transition-opacity hover:opacity-100"
-            />
-          </a>
           <div className="flex items-center gap-6">
-            <a href="#catalog" className="transition-colors hover:text-white">
+            <Link href="/beats/" className="transition-colors hover:text-white">
               Витрина
-            </a>
-            <a href="#producers" className="transition-colors hover:text-white">
+            </Link>
+            <Link href="/producers/" className="transition-colors hover:text-white">
               Продюсеры
-            </a>
-            <a href="#licenses" className="transition-colors hover:text-white">
+            </Link>
+            <Link href="/licenses/" className="transition-colors hover:text-white">
               Лицензии
-            </a>
+            </Link>
           </div>
           <span className="font-mono">© 2026 Beat Marketplace</span>
         </footer>
@@ -640,7 +704,7 @@ export default function MarketplaceClient() {
           if (currentBeat) handleSeek(currentBeat, ratio);
         }}
         onVolumeChange={handleVolumeChange}
-        onOpenProducer={(id) => setProfileProducerId(id)}
+        onOpenProducer={openProducer}
         onBuy={(id) => setLicenseBeatId(id)}
       />
 
