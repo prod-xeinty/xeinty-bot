@@ -15,7 +15,7 @@ create function public.find_profile_audio(
   p_owner bigint, p_kind text, p_query text, p_tags text, p_key text, p_min integer, p_max integer
 )
 returns table (id uuid, title text, bpm text, musical_key text, tags text, is_loop_source boolean, playable boolean, created_at timestamptz)
-language sql stable set search_path = '' as $
+language sql stable set search_path = '' as $catalog$
   select b.id, b.title, b.bpm, b.musical_key, b.tags, b.is_loop_source,
     (b.profile_audio_public and (b.audio_path is not null or b.telegram_source_message_id is not null)), b.created_at
   from public.beats b
@@ -29,7 +29,7 @@ language sql stable set search_path = '' as $
 
         then b.bpm::integer between coalesce(p_min, 1) and coalesce(p_max, 300)
         else false end)
-$;
+$catalog$;
 
 revoke all on function public.find_profile_audio(bigint,text,text,text,text,integer,integer) from public, anon, authenticated;
 grant execute on function public.find_profile_audio(bigint,text,text,text,text,integer,integer) to service_role;
