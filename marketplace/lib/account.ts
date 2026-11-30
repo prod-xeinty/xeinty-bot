@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+export const TELEGRAM_LOGIN_ENABLED = process.env.NEXT_PUBLIC_MARKETPLACE_TELEGRAM_ENABLED === 'true';
+
 export const accountClient = url && key
   ? createClient(url, key, {
       auth: { storageKey: 'xeinty-marketplace-session', detectSessionInUrl: true },
