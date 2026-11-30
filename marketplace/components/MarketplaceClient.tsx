@@ -5,7 +5,8 @@ import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import AccountPanel from './AccountPanel';
-import { useMarketplaceAccount } from '@/lib/account';
+import { getAccountRole, useMarketplaceAccount } from '@/lib/account';
+import { motion, useReducedMotion } from 'motion/react';
 import SonicValleyCanvas from './SonicValleyCanvas';
 import Header from './Header';
 import HeroSection from './HeroSection';
@@ -41,6 +42,16 @@ export default function MarketplaceClient() {
   const router = useRouter();
   const [section = '', routeId] = pathname.split('/').filter(Boolean);
   const { session } = useMarketplaceAccount();
+  const reduceMotion = useReducedMotion();
+  const canSell = !!session && getAccountRole(session.user.user_metadata.account_role) === 'producer';
+  const homeReveal = !section && !reduceMotion
+    ? {
+        initial: { opacity: 0, y: 17 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.12 },
+        transition: { duration: 0.48 },
+      }
+    : {};
   const isHome = section === '';
   const accountMode = section === 'login' || section === 'register' || section === 'profile' ? section : null;
   const beatId = section === 'beats' ? routeId : undefined;
@@ -249,6 +260,11 @@ export default function MarketplaceClient() {
   );
 
   function handleConfirmLicense(beat: Beat, tierId: LicenseTierId) {
+    if (!session) {
+      setLicenseBeatId(null);
+      router.push('/login/');
+      return;
+    }
     const tier =
       LICENSE_TIERS.find((t) => t.id === tierId) ?? LICENSE_TIERS[1];
     const price = calculateLicensePrice(beat.price, tier.mult);
@@ -269,6 +285,7 @@ export default function MarketplaceClient() {
   }
 
   function handlePublishBeat(input: UploadBeatInput) {
+    if (!canSell) return;
     const { beat, newProducer } = createBeatFromUpload(
       input,
       producers,
@@ -288,7 +305,7 @@ export default function MarketplaceClient() {
   }
 
   function handleCheckout() {
-    if (cart.length === 0) return;
+    if (!session || cart.length === 0) return;
     const { total, discount } = calculateCartTotals(cart, promoApplied);
     const receipt: OrderReceipt = {
       orderNumber: `#XN-${String(Math.floor(1000 + Math.random() * 9000))}`,
@@ -324,17 +341,18 @@ export default function MarketplaceClient() {
     else setProfileProducerId(id);
   }
 
+  const visibleBeats = isHome ? beats.filter((beat) => beat.id !== featuredBeat?.id).slice(0, 3) : filteredBeats;
+
   const showFeaturedSpotlight =
     Boolean(featuredBeat && featuredProducer) &&
-    genreFilter === 'Все' &&
-    searchQuery.trim().length === 0;
+    (isHome || (genreFilter === 'Все' && searchQuery.trim().length === 0));
 
   return (
     <div
       data-playing={isPlaying ? 'true' : 'false'}
       className="relative min-h-screen text-[#f4f4f6]"
     >
-      {isHome && <SonicValleyCanvas hoverDisperse={hoverDisperse} />}
+      {(isHome || accountMode) && <SonicValleyCanvas hoverDisperse={isHome && hoverDisperse} />}
 
       <div
         aria-hidden="true"
@@ -358,9 +376,10 @@ export default function MarketplaceClient() {
       <Header
         scrolled={scrolled || !isHome}
         signedIn={Boolean(session)}
+        canSell={canSell}
         cartCount={cart.length}
         onOpenCart={() => setCartOpen(true)}
-        onOpenUpload={() => setUploadOpen(true)}
+        onOpenUpload={() => { if (canSell) setUploadOpen(true); }}
       />
 
       <main className="relative z-10 pb-32">
@@ -370,8 +389,8 @@ export default function MarketplaceClient() {
           onHoverCtaChange={handleHoverCtaChange}
         />}
 
-        {section === 'beats' && !beatId && (
-        <section
+        {(isHome || (section === 'beats' && !beatId)) && (
+        <motion.section {...homeReveal}
           id="catalog"
           className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-10 md:px-8"
         >
@@ -381,12 +400,11 @@ export default function MarketplaceClient() {
                 01. Витрина
               </p>
               <h2 className="font-display text-4xl font-normal tracking-[0.01em] text-white uppercase md:text-[54px] md:leading-[0.98]">
-                Биты
+                {isHome ? 'Биты из каталога' : 'Биты'}
               </h2>
             </div>
             <p className="max-w-md text-[15px] leading-[1.55] text-zinc-400">
-              Найди свой следующий бит и оформи лицензию напрямую у продюсера —
-              слушай превью и сравнивай лицензии.
+              Послушай превью и выбери лицензию напрямую у продюсера.
             </p>
           </div>
 
@@ -404,7 +422,7 @@ export default function MarketplaceClient() {
             />
           )}
 
-          <div className="glass-panel mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
+          {!isHome && <div className="glass-panel mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
             <div className="relative min-w-[240px] max-w-sm flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <label htmlFor="beat-search" className="sr-only">
@@ -469,9 +487,9 @@ export default function MarketplaceClient() {
                 </option>
               </select>
             </div>
-          </div>
+          </div>}
 
-          {filteredBeats.length === 0 ? (
+          {visibleBeats.length === 0 ? (
             <div className="glass-panel rounded-2xl border-dashed px-6 py-14 text-center">
               <p className="text-sm text-zinc-400">
                 По вашему запросу биты не найдены.
@@ -492,7 +510,7 @@ export default function MarketplaceClient() {
               data-testid="beat-grid"
               className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {filteredBeats.map((beat) => {
+              {visibleBeats.map((beat) => {
                 const producer =
                   producerMap.get(beat.producerId) ?? producers[0];
                 const isCurrent = currentBeatId === beat.id;
@@ -515,11 +533,12 @@ export default function MarketplaceClient() {
               })}
             </div>
           )}
-        </section>
+          {isHome && <Link href="/beats/" className="glass-control mt-5 inline-flex min-h-10 items-center rounded-xl px-4 text-sm text-white hover:bg-white/10">Все биты →</Link>}
+        </motion.section>
         )}
 
-        {section === 'producers' && !producerId && (
-        <section
+        {(isHome || (section === 'producers' && !producerId)) && (
+        <motion.section {...homeReveal}
           id="producers"
           className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-10 md:px-8"
         >
@@ -539,7 +558,7 @@ export default function MarketplaceClient() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {producers.map((producer) => (
+            {(isHome ? producers.slice(0, 4) : producers).map((producer) => (
               <ProducerCard
                 key={producer.id}
                 producer={producer}
@@ -548,11 +567,12 @@ export default function MarketplaceClient() {
               />
             ))}
           </div>
-        </section>
+          {isHome && <Link href="/producers/" className="glass-control mt-5 inline-flex min-h-10 items-center rounded-xl px-4 text-sm text-white hover:bg-white/10">Все продюсеры →</Link>}
+        </motion.section>
         )}
 
-        {section === 'licenses' && (
-        <section
+        {(isHome || section === 'licenses') && (
+        <motion.section {...homeReveal}
           id="licenses"
           className="mx-auto max-w-[1360px] scroll-mt-20 px-5 pt-32 md:pt-28 pb-12 md:px-8"
         >
@@ -571,8 +591,8 @@ export default function MarketplaceClient() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {LICENSE_TIERS.map((tier) => (
+          <div className={isHome ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" : "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"}>
+            {(isHome ? LICENSE_TIERS.slice(0, 3) : LICENSE_TIERS).map((tier) => (
               <div
                 key={tier.id}
                 onPointerMove={(e) => handleGlassTiltMove(e, 3.4)}
@@ -621,7 +641,8 @@ export default function MarketplaceClient() {
               </div>
             ))}
           </div>
-        </section>
+          {isHome && <Link href="/licenses/" className="glass-control mt-5 inline-flex min-h-10 items-center rounded-xl px-4 text-sm text-white hover:bg-white/10">Все лицензии →</Link>}
+        </motion.section>
         )}
 
         {section === 'beats' && beatId && detailBeat && detailBeatProducer && (
@@ -727,14 +748,14 @@ export default function MarketplaceClient() {
       />
 
       <UploadBeatModal
-        open={uploadOpen}
+        open={uploadOpen && canSell}
         producers={producers}
         onClose={() => setUploadOpen(false)}
         onPublish={handlePublishBeat}
       />
 
       <CartModal
-        open={cartOpen}
+        open={cartOpen && Boolean(session)}
         items={cart}
         promoApplied={promoApplied}
         lastReceipt={lastReceipt}

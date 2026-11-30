@@ -9,6 +9,7 @@ import { Plus, ShoppingBag, UserRound } from 'lucide-react';
 interface HeaderProps {
   scrolled: boolean;
   signedIn: boolean;
+  canSell: boolean;
   cartCount: number;
   onOpenCart: () => void;
   onOpenUpload: () => void;
@@ -17,6 +18,7 @@ interface HeaderProps {
 export default function Header({
   scrolled,
   signedIn,
+  canSell,
   cartCount,
   onOpenCart,
   onOpenUpload,
@@ -59,6 +61,7 @@ export default function Header({
 
         <div className="flex shrink-0 items-center gap-2">
           <Link href={signedIn ? '/profile/' : '/login/'} aria-label={signedIn ? 'Мой профиль' : 'Войти'} className="glass-control inline-flex size-10 items-center justify-center rounded-xl text-white hover:bg-white/10"><UserRound className="size-[18px]" aria-hidden="true" /></Link>
+          {signedIn && (
           <button
             type="button"
             onClick={onOpenCart}
@@ -75,7 +78,9 @@ export default function Header({
               </span>
             )}
           </button>
+          )}
 
+          {canSell && (
           <button
             type="button"
             onClick={onOpenUpload}
@@ -84,6 +89,7 @@ export default function Header({
             <Plus className="h-4 w-4" strokeWidth={2.2} />
             <span>Продать бит</span>
           </button>
+          )}
         </div>
       </div>
     </header>

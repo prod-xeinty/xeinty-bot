@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { LogOut, UserRound } from 'lucide-react';
-import { accountClient, getConfirmationUrl, useMarketplaceAccount } from '@/lib/account';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AudioLines, LogOut, Mic2, UserRound } from 'lucide-react';
+import { ACCOUNT_ROLES, accountClient, getAccountRole, getConfirmationUrl, isGoogleEnabled, useMarketplaceAccount, type AccountRole } from '@/lib/account';
+import { motion, useReducedMotion } from 'motion/react';
 
 export type AccountMode = 'login' | 'register' | 'profile';
 
@@ -22,6 +23,30 @@ function authMessage(code: string | undefined, mode: AccountMode) {
   return mode === 'register' ? 'Не удалось зарегистрироваться. Попробуйте позже.' : mode === 'login' ? 'Не удалось войти. Попробуйте позже.' : 'Не удалось обновить профиль. Попробуйте позже.';
 }
 
+function RolePicker({ value }: { value: AccountRole | null }) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm text-zinc-200">Кто вы?</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {ACCOUNT_ROLES.map((option) => {
+          const Icon = option.value === 'artist' ? Mic2 : AudioLines;
+          return (
+            <label key={option.value} className="relative">
+              <input name="accountRole" value={option.value} type="radio" defaultChecked={value === option.value} required className="peer sr-only" />
+              <span className="flex h-full cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-white/[0.035] p-3.5 text-zinc-300 transition-colors hover:border-white/35 peer-checked:border-white/75 peer-checked:bg-white/10 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                <Icon className="mb-1 size-5" aria-hidden="true" />
+                <span className="text-sm font-semibold">{option.label}</span>
+                <span className="text-[12px] leading-snug text-zinc-400">{option.description}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+
 export default function AccountPanel({ mode }: { mode: AccountMode }) {
   const router = useRouter();
   const { session, loading } = useMarketplaceAccount();
@@ -29,6 +54,37 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const user = session?.user;
+  const reduceMotion = useReducedMotion();
+  const accountRole = getAccountRole(user?.user_metadata.account_role);
+  const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (mode === 'profile' || user) return;
+    const controller = new AbortController();
+    void isGoogleEnabled(controller.signal).then(
+      (available) => { if (!controller.signal.aborted) setGoogleAvailable(available); },
+      () => { if (!controller.signal.aborted) setGoogleAvailable(false); },
+    );
+    return () => controller.abort();
+  }, [mode, user]);
+
+  async function signInWithGoogle() {
+    if (!accountClient || !googleAvailable || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: failure } = await accountClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: getConfirmationUrl() },
+      });
+      if (!failure) return;
+      setError('Не удалось начать вход через Google.');
+    } catch {
+      setError('Не удалось связаться с сервером. Попробуйте снова.');
+    }
+    setBusy(false);
+  }
+
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,19 +98,25 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
       return;
     }
 
+    const selectedRole = getAccountRole(form.get('accountRole')) ?? (mode === 'profile' ? accountRole : null);
+    if (mode !== 'login' && !selectedRole) {
+      setError('Выберите: артист или продюсер.');
+      return;
+    }
+
     setBusy(true);
     setError('');
     setStatus('');
     try {
       if (mode === 'profile') {
-        const { error: failure } = await accountClient.auth.updateUser({ data: { display_name: displayName } });
+        const { error: failure } = await accountClient.auth.updateUser({ data: { display_name: displayName, account_role: selectedRole } });
         if (failure) setError(authMessage(failure.code, mode));
-        else setStatus('Имя сохранено.');
+        else setStatus('Профиль сохранён.');
       } else if (mode === 'register') {
         const { data, error: failure } = await accountClient.auth.signUp({
           email,
           password,
-          options: { data: { display_name: displayName }, emailRedirectTo: getConfirmationUrl() },
+          options: { data: { display_name: displayName, account_role: selectedRole }, emailRedirectTo: getConfirmationUrl() },
         });
         if (failure) setError(authMessage(failure.code, mode));
         else if (data.session) router.replace('/profile/');
@@ -86,12 +148,26 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
     }
   }
 
-  const displayName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name : '';
+  const displayName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name : typeof user?.user_metadata.full_name === 'string' ? user.user_metadata.full_name : '';
   const showForm = Boolean(accountClient) && !loading && (mode === 'profile' ? Boolean(user) : !user);
 
   return (
-    <section aria-labelledby="account-title" className="mx-auto max-w-lg px-5 pt-28 pb-10 sm:pt-36">
-      <div className="glass-panel rounded-3xl p-6 sm:p-8">
+    <section aria-labelledby="account-title" className="mx-auto grid max-w-5xl items-center gap-8 px-5 pt-32 pb-10 md:grid-cols-[0.8fr_1fr] md:gap-12 md:pt-36">
+      <motion.div className="account-intro rounded-3xl px-1 py-2 md:p-5" initial={reduceMotion ? false : { opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }}>
+        <p className="font-display text-[clamp(34px,6vw,68px)] leading-none tracking-tight text-white uppercase">
+          {mode === 'register' ? 'Найди свой звук.' : mode === 'profile' ? 'Твой аккаунт.' : 'Снова в студии.'}
+        </p>
+        <p className="mt-3 max-w-64 text-[15px] leading-relaxed text-zinc-300">
+          {mode === 'register' ? 'Создай аккаунт, чтобы собирать биты или делиться своим звуком.' : mode === 'profile' ? 'Выбери роль и настрой отображаемое имя.' : 'Войди, чтобы открыть профиль и корзину.'}
+        </p>
+      </motion.div>
+      <motion.div
+        className="account-card overflow-hidden rounded-3xl border border-white/15 p-5 sm:p-8"
+        initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <div className="account-orbit" aria-hidden="true" />
         <div className="glass-control mb-5 grid size-12 place-items-center rounded-xl">
           <UserRound className="size-5" aria-hidden="true" />
         </div>
@@ -108,8 +184,20 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
           </div>
         )}
         {user && mode !== 'profile' && <Link href="/profile/" className={primary + ' mt-6'}>Открыть профиль</Link>}
+        {showForm && mode !== 'profile' && (
+          <div className="mt-5 grid gap-3">
+            <button type="button" onClick={signInWithGoogle} className={button + ' w-full'} disabled={busy || googleAvailable !== true} aria-describedby={googleAvailable === false ? 'google-auth-status' : undefined}>
+              <span className="grid size-[18px] place-items-center rounded-full border border-current text-[12px] font-bold" aria-hidden="true">G</span>
+              Продолжить с Google
+            </button>
+            {googleAvailable === false && <p id="google-auth-status" className="text-center text-xs text-zinc-400">Google пока недоступен. Можно войти по почте.</p>}
+            <div className="flex items-center gap-3 text-xs text-zinc-400 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">или через почту</div>
+          </div>
+        )}
+
         {showForm && (
           <form onSubmit={submit} className="mt-6 grid gap-4">
+            {mode !== 'login' && <RolePicker key={user?.id ?? 'new-role'} value={accountRole} />}
             {mode !== 'login' && (
               <label className="text-sm text-zinc-200">Отображаемое имя
                 <input key={user?.id ?? 'new'} className={field} name="displayName" autoComplete="nickname" defaultValue={displayName} maxLength={60} required />
@@ -129,7 +217,7 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
             )}
             <div className="flex flex-wrap gap-2">
               <button className={primary} type="submit" disabled={busy}>
-                {busy ? 'Подождите…' : mode === 'profile' ? 'Сохранить имя' : mode === 'register' ? 'Создать аккаунт' : 'Войти'}
+                {busy ? 'Подождите…' : mode === 'profile' ? 'Сохранить профиль' : mode === 'register' ? 'Создать аккаунт' : 'Войти'}
               </button>
               {mode === 'profile' && <button type="button" onClick={signOut} className={button} disabled={busy}><LogOut className="size-4" aria-hidden="true" />Выйти</button>}
             </div>
@@ -145,7 +233,7 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
             </Link>
           </p>
         )}
-      </div>
+      </motion.div>
     </section>
   );
 }
