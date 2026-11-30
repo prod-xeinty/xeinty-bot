@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles.css'
 import './light-theme.css'
+import { profileFromStart } from './profile-url'
 import { SplashGate } from './SplashScreen'
 
 class AppBoundary extends React.Component<React.PropsWithChildren, { failed: boolean }> {
@@ -18,7 +19,11 @@ class AppBoundary extends React.Component<React.PropsWithChildren, { failed: boo
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const start = new URLSearchParams(window.location.search).get('tgWebAppStartParam') ??
+  new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppStartParam') ?? window.Telegram?.WebApp?.initDataUnsafe.start_param
+const catalog = profileFromStart(start)
+if (catalog || start === 'catalog') void import('./public-profile').then(({ mountCatalog }) => mountCatalog(catalog ?? ''))
+else ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppBoundary>
       <SplashGate>

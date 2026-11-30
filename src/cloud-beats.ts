@@ -46,13 +46,23 @@ export function saveOwnProfile(initData: string, profile: ProducerProfile) {
   return call<{ profile: ProducerProfile }>(initData, 'profile-save', profile)
 }
 
-export function setProfileBeat(initData: string, beatId: string, listed: boolean) {
-  return call<{ listed: boolean }>(initData, 'profile-beat', { beatId, listed })
+export function setProfileBeat(initData: string, beatId: string, listed: boolean, sold: boolean, audioPublic: boolean) {
+  return call<{ listed: boolean; sold: boolean; audioPublic: boolean }>(initData, 'profile-beat', { beatId, listed, sold, audioPublic })
 }
 
-export async function getPublicProfile(slug: string, offset: number, signal?: AbortSignal) {
+export function publicAudioUrl(slug: string, id: string, download = false) {
+  return projectUrl + '/functions/v1/beats/public-audio?' + new URLSearchParams({ u: slug, id, ...(download ? { download: '1' } : {}) })
+}
+
+export function requestCatalogBeat(initData: string, slug: string, beatId: string, license: string) {
+  return call<{ chat: string }>(initData, 'profile-inquiry', { slug, beatId, license })
+}
+
+export async function getPublicProfile(slug: string, offset: number, signal?: AbortSignal, filters?: URLSearchParams) {
   if (!projectUrl || !publishableKey) throw new Error('Публичные профили ещё не подключены.')
-  const params = new URLSearchParams({ u: slug, offset: String(offset) })
+  const params = new URLSearchParams(filters)
+  params.set('u', slug)
+  params.set('offset', String(offset))
   const response = await fetch(projectUrl + '/functions/v1/beats/public-profile?' + params, {
     signal, cache: 'no-store', headers: { apikey: publishableKey },
   })

@@ -146,10 +146,31 @@ Deno.serve(async (request) => {
       const { streamTelegramAudio } = await import('./telegram-audio.ts')
       return await streamTelegramAudio(request, client, maxAudioSize, new Headers(responseHeaders(origin)))
     }
+    if ((request.method === 'GET' || request.method === 'HEAD') && pathname.endsWith('/beats/public-audio')) {
+      const params = new URL(request.url).searchParams
+      const { publicTrack } = await import('./producer-profile.ts')
+      const db = client()
+      const entry = await publicTrack(db, params.get('u') ?? '', params.get('id') ?? '')
+      const headers = new Headers({ ...responseHeaders(origin), 'cache-control': 'no-store' })
+      if (!entry?.beat.profile_audio_public) return new Response(null, { status: 404, headers })
+      if (entry.beat.audio_path) {
+        const { data, error } = await db.storage.from(bucket).createSignedUrl(entry.beat.audio_path, 60, {
+          download: entry.beat.is_loop_source && params.get('download') === '1',
+        })
+        if (error || !data) return new Response(null, { status: 404, headers })
+        headers.set('location', data.signedUrl)
+        return new Response(null, { status: 307, headers })
+      }
+      if (entry.beat.is_loop_source && params.get('download') === '1') headers.set('content-disposition', 'attachment')
+      const { streamTelegramAudio } = await import('./telegram-audio.ts')
+      return streamTelegramAudio(request, () => db, maxAudioSize, headers, {
+        userId: entry.profile.telegram_user_id, beatId: entry.beat.id,
+      })
+    }
     if (request.method === 'GET' && pathname.endsWith('/beats/public-profile')) {
       const params = new URL(request.url).searchParams
       const { publicProducerProfile } = await import('./producer-profile.ts')
-      const result = await publicProducerProfile(client(), params.get("u") ?? "", Number(params.get("offset") ?? 0))
+      const result = await publicProducerProfile(client(), params.get("u") ?? "", Number(params.get("offset") ?? 0), params)
       return new Response(JSON.stringify(result.data), { status: result.status, headers: {
         ...responseHeaders(origin), "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
       } })
@@ -163,7 +184,8 @@ Deno.serve(async (request) => {
     const action = body.action
     if (typeof action === 'string' && action.startsWith('profile-')) {
       const { producerProfileAction } = await import('./producer-profile.ts')
-      const result = await producerProfileAction(db, userId, body)
+      const viewer = JSON.parse(new URLSearchParams(body.initData).get('user') ?? '{}')
+      const result = await producerProfileAction(db, userId, body, viewer)
       return reply(result.data, result.status, origin)
     }
     if ((action === 'youtube-stats' || action === 'telegram-stats') && body.beatId != null &&
@@ -197,7 +219,7 @@ Deno.serve(async (request) => {
         return {
           id: beat.id, createdAt: Date.parse(beat.created_at), title: beat.title,
           bpm: beat.bpm, key: beat.musical_key, tags: beat.tags, status: beat.status,
-          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, listedOnProfile: beat.listed_on_profile, loopAuthorId: beat.loop_author_id,
+          audioName: beat.audio_name, audioUrl: audio.data?.signedUrl, isLoopSource: beat.is_loop_source, listedOnProfile: beat.listed_on_profile, soldExclusive: beat.sold_exclusive, profileAudioPublic: beat.profile_audio_public, loopAuthorId: beat.loop_author_id,
           coverUrl: cover.data?.signedUrl, telegramSourceUrl: beat.telegram_source_url, telegramSourceDate: beat.telegram_source_date,
           telegramCaption: beat.telegram_caption, youtubeDescription: beat.youtube_description,
           youtubeTitle: beat.youtube_title, youtubeKeywords: beat.youtube_keywords, telegramLink: beat.telegram_link,

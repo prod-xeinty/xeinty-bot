@@ -1,5 +1,5 @@
 import { profileSlugPattern } from '../supabase/functions/beats/profile-format'
-import { publicProfileUrl } from './profile-url'
+import { profileFromStart, publicProfileUrl, telegramProfileUrl } from './profile-url'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus } from 'lucide-react'
 import { Dropdown } from './choice-menu'
@@ -62,6 +62,9 @@ export function ContactsPage({ initData, openChat }: { initData: string; openCha
     if (profileSlugPattern.test(text.replace(/^@/, ''))) return text.replace(/^@/, '')
     try {
       const url = new URL(value.trim())
+      if (url.origin === 'https://t.me' && ['/xeintybot', '/xeintybot/app'].includes(url.pathname)) {
+        return profileFromStart(url.searchParams.get('startapp') ?? undefined)
+      }
       const own = new URL(publicProfileUrl('example'))
       const slug = url.searchParams.get('u')?.toLowerCase() ?? ''
       if (url.origin === own.origin && url.pathname === own.pathname && profileSlugPattern.test(slug)) return slug
@@ -115,7 +118,7 @@ export function ContactsPage({ initData, openChat }: { initData: string; openCha
       {item.telegram_chat && <small className="form-hint">{item.telegram_chat.replace('https://t.me/', '@')}</small>}
       <div className="import-actions">
         {item.telegram_chat && <ContactLink url={item.telegram_chat} label="Открыть чат" openChat={openChat} />}
-        {item.profile_slug && <a className="outline-button" href={publicProfileUrl(item.profile_slug)} target="_blank" rel="noreferrer">Профиль XEINTY</a>}
+        {item.profile_slug && <a className="outline-button" href={publicProfileUrl(item.profile_slug)} target="_blank" rel="noreferrer" onClick={(event) => { if (openChat(telegramProfileUrl(item.profile_slug!))) event.preventDefault() }}>Профиль XEINTY</a>}
         {item.channel && <ContactLink url={item.channel} label="Канал" openChat={openChat} />}
         <button type="button" className="outline-button" disabled={saving}
           onClick={() => edit({ id: item.id, name: item.name, chat: item.telegram_chat ?? '', channel: item.channel ?? '', profileSlug: item.profile_slug ?? '' })}>Изменить</button>

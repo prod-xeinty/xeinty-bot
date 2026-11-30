@@ -61,11 +61,11 @@ export function audioChunks(chunks: AsyncIterable<Uint8Array>, skip: number, len
   return ReadableStream.from(selected())
 }
 
-export async function streamTelegramAudio(request: Request, db: () => SupabaseClient, maxBytes: number, headers: Headers) {
+export async function streamTelegramAudio(request: Request, db: () => SupabaseClient, maxBytes: number, headers: Headers, publicAccess?: { userId: number; beatId: string }) {
   headers.set('cache-control', 'private, no-store, no-transform')
   headers.set('x-content-type-options', 'nosniff')
   headers.set('referrer-policy', 'no-referrer')
-  const access = await readGrant(new URL(request.url).searchParams.get('grant'))
+  const access = publicAccess ?? await readGrant(new URL(request.url).searchParams.get('grant'))
   if (!access) return new Response(null, { status: 401, headers })
   const source = await telegramAudioSource(db(), access.userId, access.beatId, maxBytes)
   if ('data' in source) return new Response(null, { status: source.status ?? 502, headers })

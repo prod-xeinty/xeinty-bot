@@ -6,12 +6,12 @@ export const videoProfileLabel = `MP4 · H.264 · ${videoProfile.width}×${video
 
 export type VideoStage = 'loading' | 'preparing' | 'rendering'
 
-async function imageToJpeg(file: File): Promise<Uint8Array> {
+async function imageToJpeg(file: File, vertical: boolean): Promise<Uint8Array> {
   const image = await createImageBitmap(file)
   try {
     const canvas = document.createElement('canvas')
-    canvas.width = videoProfile.width
-    canvas.height = videoProfile.height
+    canvas.width = vertical ? videoProfile.height : videoProfile.width
+    canvas.height = vertical ? videoProfile.width : videoProfile.height
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Не удалось подготовить обложку')
     context.fillStyle = '#111111'
@@ -30,7 +30,7 @@ async function imageToJpeg(file: File): Promise<Uint8Array> {
   }
 }
 
-export async function makeStaticVideo(audio: File, cover: File, onStage: (stage: VideoStage) => void): Promise<Blob> {
+export async function makeStaticVideo(audio: File, cover: File, onStage: (stage: VideoStage) => void, vertical = false): Promise<Blob> {
   const ffmpeg = new FFmpeg()
   const base = `${import.meta.env.BASE_URL}ffmpeg`
   let coreURL: string | undefined
@@ -45,7 +45,7 @@ export async function makeStaticVideo(audio: File, cover: File, onStage: (stage:
     })
     onStage('preparing')
     const audioName = audio.name.toLowerCase().endsWith('.wav') ? 'audio.wav' : 'audio.mp3'
-    await ffmpeg.writeFile('cover.jpg', await imageToJpeg(cover))
+    await ffmpeg.writeFile('cover.jpg', await imageToJpeg(cover, vertical))
     await ffmpeg.writeFile(audioName, new Uint8Array(await audio.arrayBuffer()))
     onStage('rendering')
     const code = await ffmpeg.exec([
@@ -54,7 +54,7 @@ export async function makeStaticVideo(audio: File, cover: File, onStage: (stage:
       '-tune', 'stillimage', '-pix_fmt', 'yuv420p',
       '-b:v', videoProfile.videoMbps + 'M', '-maxrate', videoProfile.videoMbps + 'M', '-bufsize', videoProfile.videoMbps * 2 + 'M',
       '-c:a', 'aac', '-profile:a', 'aac_low', '-ar', String(videoProfile.audioHz), '-ac', '2', '-b:a', videoProfile.audioKbps + 'k', '-shortest',
-      '-movflags', '+faststart', 'output.mp4',
+      ...(vertical ? ['-t', '30'] : []), '-movflags', '+faststart', 'output.mp4',
     ])
     if (code !== 0) throw new Error('Не удалось собрать MP4 из этих файлов')
     const output = await ffmpeg.readFile('output.mp4')

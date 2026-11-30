@@ -18,3 +18,21 @@ body { margin: 0; }
 .producer-button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: inherit; font-weight: 650; text-decoration: none; color: inherit; background: #ffffff10; border: 1px solid #ffffff38; border-radius: 10px; }
 .producer-button:hover { background: #ffffff1f; }
 .producer-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.catalog-top, .catalog-actions, .catalog-favorites { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.catalog-top { justify-content: space-between; margin-bottom: 18px; }
+.catalog-top .producer-wordmark { margin: auto 0; }
+.catalog-top label, .catalog-filters label, .producer-header label { display: grid; gap: 5px; color: #d1d1d2; font-size: .875rem; min-width: 0; }
+.catalog-top input, .producer-page select, .catalog-filters input {
+  width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #555; border-radius: 10px;
+  background: #19191a; color: #f4f4f2; font: inherit;
+}
+.catalog-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin: 16px 0; }
+.producer-catalog li .catalog-actions { display: flex; gap: 8px; }
+.producer-page .producer-button[aria-pressed="true"] { background: #e5e5e2; color: #181818; }
+.producer-page .producer-button:disabled { opacity: .45; }
+.catalog-player {
+  position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); margin-top: 18px;
+  padding: 14px; background: #202021; border: 1px solid #555; border-radius: 16px;
+}
+.catalog-player audio { display: block; width: 100%; margin-top: 8px; }
