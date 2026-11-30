@@ -43,3 +43,32 @@ Yandex sign-in requests the display name and a per-app Yandex identifier. It doe
 [Supabase custom providers](https://supabase.com/docs/guides/auth/custom-oauth-providers) · [Yandex OAuth app setup](https://yandex.ru/dev/id/doc/ru/register-client)
 
 The artist / producer choice is self-declared account metadata for the interface. It must not be used as server-side authorization for publishing, purchases or payment operations.
+
+
+### Вход через Telegram
+
+1. В мини-приложении [@BotFather](https://t.me/BotFather) выберите бота XEINTY и откройте **Login Widget**. Если виден старый вариант, выберите **Switch to OpenID Connect Login**.
+2. Добавьте Redirect URI `https://uszbngzvyvsgbqpibigd.supabase.co/auth/v1/callback`. Возьмите **Client ID** и **Client Secret** из Login Widget.
+3. В Supabase откройте **Authentication → Sign In / Providers → New Provider** и выберите **Auto-discovery (OIDC)**.
+
+   | Поле | Значение |
+   | --- | --- |
+   | Provider Identifier | `telegram` после префикса `custom:` |
+   | Display Name | `Telegram` |
+   | Issuer URL | `https://oauth.telegram.org` |
+   | Scopes | `openid, profile` |
+   | Email optional | Включить |
+   | Client ID / Client Secret | Из Login Widget в BotFather |
+
+4. Проверьте, что в **Authentication → URL Configuration → Redirect URLs** добавлен `https://prod-xeinty.github.io/xeinty-bot/marketplace/profile/`.
+5. В GitHub откройте **Settings → Secrets and variables → Actions → Variables**, добавьте `MARKETPLACE_TELEGRAM_LOGIN_ENABLED` со значением `true` и запустите деплой Pages из `main`. Client Secret хранится в Supabase. Для локальной сборки переменная называется `NEXT_PUBLIC_MARKETPLACE_TELEGRAM_ENABLED=true`.
+
+Новые пользователи после входа через Telegram выбирают роль в профиле. Вход не запрашивает телефон, почту и доступ к сообщениям.
+
+[Telegram Login](https://core.telegram.org/bots/telegram-login) · [Пример настройки в Supabase](https://supabase.com/docs/guides/self-hosting/self-hosted-custom-oauth-providers#example-telegram)
+
+### Вход и регистрация по ссылке из письма
+
+В шаблоне **Magic Link** Supabase должна быть ссылка `{{ .ConfirmationURL }}`. Для отправки писем пользователям нужен настроенный SMTP. Ссылка возвращает пользователя в профиль. В режиме входа новый аккаунт автоматически не создаётся.
+
+[Документация Supabase](https://supabase.com/docs/guides/auth/auth-email-passwordless)
