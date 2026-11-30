@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles.css'
 import './light-theme.css'
+import './marketplace-theme.css'
 import { profileFromStart } from './profile-url'
 import { SplashGate } from './SplashScreen'
 

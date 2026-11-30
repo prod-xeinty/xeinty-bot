@@ -3,6 +3,7 @@ import { readYoutubePresets, saveYoutubePresets, YoutubePresetEditor, YoutubePre
 import { getBeatPublications, postUrl, PublicationHistory, rememberPublication } from './publication-history'
 import { PlannedReleases } from './planned-releases'
 import { BeatLoopAuthor, ContactsPage } from './contacts'
+import { ParticleValley } from './particle-valley'
 import { ProducerSales } from './producer-sales'
 import { creativeModes, readCreativeMode, type CreativeMode } from './creative-mode'
 import { LoopWorkspace, type LoopPage } from './loop-workspace'
@@ -76,16 +77,9 @@ function Cover({ beat, className = '' }: { beat: Beat; className?: string }) {
   return <div className={`cover ${empty ? 'cover--empty' : `cover--${beat.cover}`} ${className}`} style={beat.coverUrl ? { backgroundImage: `url("${beat.coverUrl}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} role="img" aria-label={empty ? `Обложка для ${beat.title} не добавлена` : `Обложка ${beat.title}`}>{empty && <Music2 size={21} />}</div>
 }
 
-const waveHeights = [13, 18, 11, 22, 17, 26, 14, 20, 30, 16, 24, 19, 34, 20, 14, 27, 18, 32, 24, 15, 22, 40, 27, 18, 30, 16, 26, 37, 22, 13, 28, 20, 32, 18, 25, 15, 23, 36, 18, 29, 16, 22, 13, 27, 19, 31, 15, 22]
-
 function projectCount(count: number) {
   const form = new Intl.PluralRules('ru').select(count)
   return `${count} ${form === 'one' ? 'проект' : form === 'few' ? 'проекта' : 'проектов'}`
-}
-
-function Waveform() {
-  const heights = waveHeights.filter((_, index) => index % 2 === 0)
-  return <div className="waveform waveform--compact" aria-hidden="true">{heights.map((height, index) => <i key={index} style={{ height: Math.max(7, height * .55) }} />)}</div>
 }
 
 function staggerStyle(index: number): CSSProperties {
@@ -454,7 +448,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   }, [webApp])
 
   useEffect(() => {
-    const surface = theme === 'light' ? '#f1f1ef' : '#0d0d0e'
+    const surface = theme === 'light' ? '#f1f1ef' : '#050506'
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", surface)
     try { localStorage.setItem('xeinty-theme', theme) } catch { /* The choice still applies to this session. */ }
@@ -1016,11 +1010,13 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
 
   return <div className={'app-shell' + (playingTrack ? ' has-audio-dock' : '')} ref={shellRef}>
     <div className="ambient-stage" aria-hidden="true">
-      <div className="ambient-form ambient-form--a" />
-      <div className="ambient-form ambient-form--b" />
+      {(screen === 'library' || screen === 'loops') ? <ParticleValley key={theme} /> : <>
+        <div className="ambient-form ambient-form--a" />
+        <div className="ambient-form ambient-form--b" />
+      </>}
     </div>
     <div className="app-frame">
-      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /></button>{creativeModeSwitchEnabled && <button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button>}</div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button>
+      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /><span aria-hidden="true">XEINTY</span></button>{creativeModeSwitchEnabled && <button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button>}</div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button>
         <button type="button" className="topbar-profile" aria-label="Мой профиль" aria-current={screen === "profile" ? "page" : undefined}
           onClick={() => navigate("profile")}>
           <span aria-hidden="true">{avatarInitial || <UserRound size={21} />}</span>
@@ -1049,16 +1045,17 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
           {screen === 'sales' && creativeMode === 'producer' && <ProducerSales initData={statsSession}
             library={salesLibrary} moreLibrary={moreCloudBeats()} openChat={openSalesChat} openBeat={openBeatSales} />}
           {screen === 'library' && <>
+            <div className="page-heading library-heading"><h1>Библиотека</h1><span>{projectCount(beats.length)}</span></div>
             {showImportPrompt && <section className="form-panel import-invite" aria-label="Импорт библиотеки">
               <div className="section-intro"><h2>Уже публикуешь музыку в Telegram?</h2><p>Перенеси каталог из своего канала.</p></div>
               <div className="import-actions"><button type="button" className="primary-button" onClick={() => openImport()}>Импортировать из Telegram</button>
                 <button type="button" className="outline-button" onClick={dismissImportPrompt}>Позже</button></div>
             </section>}
             {pendingAudioPanel()}
-            <div className="library-context"><span>Последняя запись</span><span>{projectCount(beats.length)}</span></div>
             <section className="feature-section" aria-label="Последняя запись">
               <div className="feature-card">
-                <div className="player-top"><Cover beat={latest} className="feature-cover" /><div className="feature-content"><span className="feature-status">{latest.isDemo ? 'Демо-проект' : latest.status}</span><h2>{latest.title}</h2>{latestMetadata && <p>{latestMetadata}</p>}</div><button className="player-open" onClick={() => openBeat(latest)} aria-label={`Открыть ${latest.title}`}><ChevronRight size={19} /></button></div>
+                <Cover beat={latest} className="feature-cover" />
+                <div className="player-top"><div className="feature-content"><span className="feature-status">{latest.isDemo ? 'Демо-проект' : 'Последняя запись'}</span><h2>{latest.title}</h2>{latestMetadata && <p>{latestMetadata}</p>}</div><button className="player-open" onClick={() => openBeat(latest)} aria-label={`Открыть ${latest.title}`}><ChevronRight size={19} /></button></div>
                 <div className="player-footer"><span>{latest.audioUrl ? latest.audioName : latest.telegramSourceUrl ? 'Аудио в исходном посте' : 'Аудио не загружено'}</span><div className="player-controls">{canPlay(latest) ? trackPlayButton(latest) : latest.telegramSourceUrl ? sourcePostLink(latest.telegramSourceUrl) : <button className="player-publish" onClick={() => openPublish(latest)} aria-label="Подготовить публикацию"><Send size={16} /><span>Публикация</span></button>}<button className="player-next" onClick={() => openBeat(latest)}>Открыть запись <ArrowRight size={16} /></button></div></div>
               </div>
             </section>
@@ -1076,7 +1073,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                   <button className="beat-row" type="button" aria-pressed={selecting ? selectedForShare : undefined}
                     disabled={selecting && (locked || !availableForShare)}
                     onClick={() => selecting ? toggle(beat.id) : openBeat(beat)}>
-                    {beat.isDemo ? <span className="row-wave"><Waveform /></span> : <Cover beat={beat} className="row-cover" />}
+                    <Cover beat={beat} className="row-cover" />
                     <span className="row-main"><strong>{beat.title}</strong>{metadata && <small>{metadata}</small>}</span>
                     {selecting ? <span className="row-meta">{selectedForShare ? <Check size={17} aria-hidden="true" /> : availableForShare ? "Выбрать" : "Нет файла из Telegram"}</span>
                       : <span className="row-meta">{beat.telegramSourceUrl ? "Telegram" : beat.cloud ? "Облако" : beat.isDemo ? beat.status : "На устройстве"}</span>}
