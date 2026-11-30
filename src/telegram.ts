@@ -16,7 +16,7 @@ export type TelegramTheme = {
 
 export type TelegramWebApp = {
   initData: string
-  initDataUnsafe: { user?: TelegramUser }
+  initDataUnsafe: { user?: TelegramUser; start_param?: string }
   themeParams: TelegramTheme
   ready: () => void
   expand: () => void

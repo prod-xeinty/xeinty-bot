@@ -15,6 +15,7 @@ import { joinTrackCaption, telegramCaptionLimit } from '../supabase/functions/be
 import { RecordMenu } from './record-menu'
 import { TelegramImport } from './telegram-import'
 import { TelegramBeatShare } from './telegram-beat-share'
+import { publicProfileUrl } from './profile-url'
 import { ProfileBeatVisibility, ProfileSettings } from './profile-settings'
 import { BatchPreview } from './batch-preview'
 import { BatchTrackCredits } from './batch-credits'
@@ -153,7 +154,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const [savingBeat, setSavingBeat] = useState(false)
   const [videoInputs, setVideoInputs] = useState<{ beatId: string; audio?: File; cover?: File }>()
   const [ownVideo, setOwnVideo] = useState<{ beatId: string; file: File }>()
-  const [videoResult, setVideoResult] = useState<{ beatId: string; url: string; blob: Blob; size: number; seconds: number } | null>(null)
+  const [videoResult, setVideoResult] = useState<{ beatId: string; url: string; blob: Blob; size: number; seconds: number; vertical: boolean } | null>(null)
   const shellRef = useRef<HTMLDivElement>(null)
   const videoUrlRef = useRef<string | null>(null)
   const fileUrlsRef = useRef<string[]>([])
@@ -169,7 +170,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const hasVideoCover = !needsVideoCover || Boolean(temporaryVideoInputs?.cover)
   const missingVideoFiles = !hasVideoAudio && !hasVideoCover ? 'обложки и аудиофайла' : !hasVideoCover ? 'обложки' : !hasVideoAudio ? 'аудиофайла' : ''
   const selectedOwnVideo = ownVideo?.beatId === selected.id ? ownVideo.file : undefined
-  const youtubeVideo = videoSource === 'own' ? selectedOwnVideo : videoResult?.beatId === selected.id ? videoResult.blob : undefined
+  const youtubeVideo = videoSource === 'own' ? selectedOwnVideo : videoResult?.beatId === selected.id && !videoResult.vertical ? videoResult.blob : undefined
   const youtubeFileKey = videoSource === 'own'
     ? selectedOwnVideo ? [selectedOwnVideo.name, selectedOwnVideo.size, selectedOwnVideo.lastModified].join(':') : 'own'
     : videoResult?.beatId === selected.id ? videoResult.url : 'generated'
@@ -795,7 +796,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     }
   }
 
-  async function createVideo() {
+  async function createVideo(vertical = false) {
     if (videoStage) return
     if (missingVideoFiles && !telegramVideoSession) {
       setVideoError('')
@@ -816,11 +817,11 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
       }
       const cover = await resolveVideoFile('cover', selected.coverFile, selected.coverUrl, 'cover.jpg')
       const audio = await resolveVideoFile('audio', selected.audioFile, selected.audioUrl, selected.audioName ?? 'preview.mp3')
-      const blob = await makeStaticVideo(audio, cover, setVideoStage)
+      const blob = await makeStaticVideo(audio, cover, setVideoStage, vertical)
       if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current)
       const url = URL.createObjectURL(blob)
       videoUrlRef.current = url
-      setVideoResult({ beatId: selected.id, url, blob, size: blob.size, seconds: Math.round((performance.now() - started) / 1000) })
+      setVideoResult({ beatId: selected.id, url, blob, size: blob.size, vertical, seconds: Math.round((performance.now() - started) / 1000) })
     } catch (error) {
       console.error('Video export failed:', error)
       setVideoError(error instanceof Error ? error.message : typeof error === 'string' ? error : 'Не удалось собрать видео на этом устройстве')
@@ -831,7 +832,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   async function saveVideo() {
     if (!videoResult || videoResult.beatId !== selected.id) return
     setVideoError('')
-    const filename = `${selected.title.replace(/[^a-z0-9а-яё-]+/gi, '-').toLowerCase()}.mp4`
+    const filename = `${selected.title.replace(/[^a-z0-9а-яё-]+/gi, '-').toLowerCase()}${videoResult.vertical ? '-vertical' : ''}.mp4`
     try {
       const result = await saveVideoFile(videoResult.blob, filename)
       if (result === 'saved') notify('MP4 сохранён в выбранную папку')
@@ -1157,7 +1158,9 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                       </label>}
                     </div>
                   </div>}
-                  <button className="primary-button video-action" type="button" onClick={createVideo} disabled={videoStage !== null}>{videoStage ? 'Сборка идёт…' : 'Собрать MP4'} {!videoStage && <ArrowRight size={18} />}</button>
+                  <button className="primary-button video-action" type="button" onClick={() => void createVideo()} disabled={videoStage !== null}>{videoStage ? 'Сборка идёт…' : 'Собрать MP4'} {!videoStage && <ArrowRight size={18} />}</button>
+                  <button className="outline-button video-action" type="button" disabled={Boolean(videoStage)}
+                    onClick={() => void createVideo(true)}>Собрать сниппет 9:16 · до 30 с</button>
                   {videoStage && <p className="video-status" role="status">{videoStage === 'loading' ? 'Загружаем видеодвижок — около 31 МБ…' : videoStage === 'preparing' ? 'Подготавливаем файлы…' : 'Собираем видео. Не закрывай Telegram…'}</p>}
                   <p className="video-hint">{videoProfileLabel}</p>
                   {videoFileHintId === selected.id && missingVideoFiles && <div className="video-file-hint">
@@ -1165,7 +1168,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
                     {!hasVideoCover && <button type="button" className="outline-button" onClick={() => openBeat(selected)}>Открыть карточку бита <ArrowRight size={16} /></button>}
                   </div>}
                   {videoError && <p className="video-error" role="alert">{videoError}</p>}
-                  {videoResult?.beatId === selected.id && <div className="video-result"><video src={videoResult.url} controls playsInline preload="metadata" aria-label={`Готовое видео ${selected.title}`} /><p>MP4 · {(videoResult.size / 1024 / 1024).toFixed(1)} МБ · сборка {videoResult.seconds} с</p><div className="video-save-actions"><button className="video-download" onClick={saveVideo}><Download size={17} /> Сохранить MP4</button><a className="video-download" href="https://studio.youtube.com/" target="_blank" rel="noreferrer">Открыть YouTube Studio <ExternalLink size={16} /></a></div><p>Загрузи сохранённый MP4 в Studio. Studio откроется отдельно от XEINTY.</p></div>}
+                  {videoResult?.beatId === selected.id && <div className="video-result"><video src={videoResult.url} controls playsInline preload="metadata" aria-label={`Готовое видео ${selected.title}`} /><p>MP4 · {videoResult.vertical ? '9:16' : '16:9'} · {(videoResult.size / 1024 / 1024).toFixed(1)} МБ · сборка {videoResult.seconds} с</p><div className="video-save-actions"><button className="video-download" onClick={saveVideo}><Download size={17} /> Сохранить MP4</button>{!videoResult.vertical && <a className="video-download" href="https://studio.youtube.com/" target="_blank" rel="noreferrer">Открыть YouTube Studio <ExternalLink size={16} /></a>}</div>{videoResult.vertical && <p>Готовый сниппет можно опубликовать в Shorts, Reels или VK Клипах.</p>}</div>}
                 </>}
               </div>
               {cloudAvailable && selected.cloud && webApp?.initData && <YoutubeUpload
@@ -1320,7 +1323,11 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
           </>}
           {screen === 'friends' && <>
             <button className="back-link" onClick={() => navigate('more')}><ArrowLeft size={17} /> Ещё</button>
-            <div className="page-heading"><h1>Друзья</h1></div>
+            <div className="page-heading"><h1>Друзья</h1>
+              <a className="outline-button" href={publicProfileUrl('')} target="_blank" rel="noreferrer"
+                onClick={(event) => {
+                  if (webApp?.openTelegramLink) { event.preventDefault(); webApp.openTelegramLink('https://t.me/xeintybot?startapp=catalog') }
+                }}>Найти профиль <ArrowRight size={17} /></a></div>
             {statsSession ? <ContactsPage initData={statsSession} openChat={openSalesChat} />
               : <p className="form-hint">Открой XEINTY в Telegram, чтобы сохранять контакты.</p>}
           </>}
@@ -1364,10 +1371,10 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
             </button><section className="detail-hero"><Cover beat={selected} className="detail-cover" /><div className="detail-identity"><div className="eyebrow">{selected.isDemo ? 'Демо-проект' : selected.status}</div><h1>{selected.title}</h1><p>{selected.tags}</p>{detailMetadata.length > 0 && <div className="meta-row"><span>{detailMetadata[0]}</span>{detailMetadata[1] && <><i aria-hidden="true" /><span>{detailMetadata[1]}</span></>}</div>}<div className="detail-audio">{selected.audioUrl ? <><FileAudio2 size={17} /><span>{selected.audioName}</span>{trackPlayButton(selected)}</> : selected.telegramSourceUrl ? <>{sourcePostLink(selected.telegramSourceUrl)}{canPlay(selected) && trackPlayButton(selected)}</> : <><Music2 size={18} /><span>{selected.isDemo ? 'Аудио для этого демо-бита не загружено' : 'Аудиофайл не добавлен'}</span></>}</div></div></section>
             <div className="detail-tabs" role="tablist" aria-label="Разделы бита">{detailTabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
             {tab === 'data' && <div className="detail-section" key="data"><div className="section-intro"><h2>Данные записи</h2><p>Изменения сохраняются автоматически.</p></div><div className="data-card data-card--editable"><label className="field"><span>НАЗВАНИЕ</span><input aria-label="Название записи" maxLength={120} value={selected.title} onChange={(event) => updateBeat({ title: event.target.value })} /></label><label className="field"><span>ТЕМП (BPM)</span><input aria-label="Темп BPM" type="number" min="1" max="300" value={selected.bpm === '—' ? '' : selected.bpm} onChange={(event) => updateBeat({ bpm: event.target.value || '—' })} /></label><div className="field"><span>ТОНАЛЬНОСТЬ</span><KeyPicker value={selected.key} label="Тональность бита" onChange={(key) => updateBeat({ key })} onCommit={(value) => { const key = normalizeMusicKey(value); if (key !== null) updateBeat({ key: key || "—" }); else { updateBeat({ key: "—" }); notify("Не распознал тональность; выбери вариант из списка.") } }} /></div><label className="field"><span>ТЕГИ</span><input aria-label="Теги бита" value={selected.tags} onChange={(event) => updateBeat({ tags: event.target.value })} /></label></div>
-              {creativeMode === 'producer' && statsSession && selected.cloud && !selected.isDemo &&
-                <ProfileBeatVisibility key={selected.id} initData={statsSession} beatId={selected.id} listed={Boolean(selected.listedOnProfile)}
-                  openProfile={() => navigate("profile")} onChange={(listedOnProfile) => setBeats((records) => records.map((beat) =>
-                    beat.id === selected.id ? { ...beat, listedOnProfile } : beat))} />}
+              {(creativeMode === 'producer' || isLoopmaker) && statsSession && selected.cloud && !selected.isDemo &&
+                <ProfileBeatVisibility key={selected.id} initData={statsSession} beatId={selected.id} listed={Boolean(selected.listedOnProfile)} sold={Boolean(selected.soldExclusive)} audioPublic={Boolean(selected.profileAudioPublic)} loop={isLoopmaker}
+                  openProfile={() => navigate("profile")} onChange={(listedOnProfile, soldExclusive, profileAudioPublic) => setBeats((records) => records.map((beat) =>
+                    beat.id === selected.id ? { ...beat, listedOnProfile, soldExclusive, profileAudioPublic } : beat))} />}
               {creativeMode === 'producer' && statsSession && selected.cloud && <BeatLoopAuthor key={selected.id}
                 initData={statsSession} beatId={selected.id} authorId={selected.loopAuthorId}
                 openContacts={() => navigate('friends')} onSaved={(loopAuthorId) =>

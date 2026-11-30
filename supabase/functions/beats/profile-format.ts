@@ -8,5 +8,5 @@ export type ProducerProfile = {
   published: boolean
 }
 
-export type PublicProfile = Omit<ProducerProfile, 'published'>
-export type PublicProfileBeat = { id: string; title: string; bpm: string; key: string }
+export type PublicProfile = Omit<ProducerProfile, 'published'> & { acceptsBeats?: boolean }
+export type PublicProfileBeat = { id: string; title: string; bpm: string; key: string; tags: string; loop: boolean; playable: boolean }
