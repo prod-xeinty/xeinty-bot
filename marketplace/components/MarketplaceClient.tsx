@@ -44,7 +44,6 @@ export default function MarketplaceClient() {
 
   const [scrolled, setScrolled] = useState(false);
   const [hoverDisperse, setHoverDisperse] = useState(false);
-  const [ambientOn, setAmbientOn] = useState(false);
 
   const [currentBeatId, setCurrentBeatId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -150,22 +149,12 @@ export default function MarketplaceClient() {
 
   const handleHoverCtaChange = useCallback((hovered: boolean) => {
     setHoverDisperse(hovered);
-    audioEngine.setHoverMuffle(hovered);
   }, []);
-
-  const handleToggleAmbient = useCallback(() => {
-    const nextOn = audioEngine.toggleAmbient();
-    setAmbientOn(nextOn);
-    showToast(
-      nextOn ? 'Ночной эмбиент-синт включён' : 'Ночной эмбиент-синт выключен',
-    );
-  }, [showToast]);
 
   const handlePlayToggle = useCallback((beat: Beat) => {
     const playingNow = audioEngine.playBeat(beat);
     setCurrentBeatId(beat.id);
     setIsPlaying(playingNow);
-    setAmbientOn(audioEngine.ambientOn);
     setProgress(audioEngine.getProgress());
   }, []);
 
@@ -174,7 +163,6 @@ export default function MarketplaceClient() {
       audioEngine.playBeat(beat);
       setCurrentBeatId(beat.id);
       setIsPlaying(true);
-      setAmbientOn(audioEngine.ambientOn);
     }
     audioEngine.seek(ratio);
     setProgress(audioEngine.getProgress());
@@ -353,7 +341,6 @@ export default function MarketplaceClient() {
 
       <Header
         scrolled={scrolled}
-        isPlaying={isPlaying}
         cartCount={cart.length}
         onOpenCart={() => setCartOpen(true)}
         onOpenUpload={() => setUploadOpen(true)}
@@ -363,9 +350,6 @@ export default function MarketplaceClient() {
         <HeroSection
           beatCount={beats.length}
           producerCount={producers.length}
-          ambientOn={ambientOn}
-          isPlayerOpen={Boolean(currentBeat)}
-          onToggleAmbient={handleToggleAmbient}
           onHoverCtaChange={handleHoverCtaChange}
         />
 

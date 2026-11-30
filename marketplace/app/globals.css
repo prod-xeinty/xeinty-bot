@@ -245,28 +245,6 @@ html[data-gpu="true"] .glass-control {
   }
 }
 
-@keyframes eq-bar {
-  0% {
-    transform: scaleY(0.32);
-  }
-  100% {
-    transform: scaleY(1);
-  }
-}
-
-.eq-playing .eq-bar-1 {
-  animation: eq-bar 0.65s ease-in-out infinite alternate;
-}
-.eq-playing .eq-bar-2 {
-  animation: eq-bar 0.65s ease-in-out 0.15s infinite alternate;
-}
-.eq-playing .eq-bar-3 {
-  animation: eq-bar 0.65s ease-in-out 0.3s infinite alternate;
-}
-.eq-playing .eq-bar-4 {
-  animation: eq-bar 0.65s ease-in-out 0.45s infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -279,12 +257,6 @@ html[data-gpu="true"] .glass-control {
   }
   .glass-card-fx::before,
   .glass-card-fx-light::before {
-    animation: none;
-  }
-  .eq-playing .eq-bar-1,
-  .eq-playing .eq-bar-2,
-  .eq-playing .eq-bar-3,
-  .eq-playing .eq-bar-4 {
     animation: none;
   }
 }
