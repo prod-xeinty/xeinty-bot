@@ -7,6 +7,7 @@ import { canonicalKeyOptions } from './music-key'
 import { getTelegramWebApp } from './telegram'
 import { profileFromStart, publicProfileUrl, telegramProfileUrl } from './profile-url'
 import './public-profile.css'
+import './marketplace-theme.css'
 
 type Favorite = { slug: string; id: string; title: string }
 const favoritesKey = 'xeinty-catalog-favorites'
@@ -222,6 +223,7 @@ function PublicProducer({ slug }: { slug: string }) {
 }
 
 export function mountCatalog(slug: string) {
+  document.documentElement.dataset.catalog = ''
   const render = () => createRoot(document.getElementById('root')!).render(<PublicProducer
     slug={profileFromStart(getTelegramWebApp()?.initDataUnsafe.start_param) ?? slug} />)
   if (getTelegramWebApp() || !window.location.hash.includes('tgWebAppData=')) { render(); return }

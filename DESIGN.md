@@ -2,8 +2,8 @@
 name: XEINTY
 description: A monochrome music workspace for beatmakers
 colors:
-  canvas: "#0d0d0e"
-  panel: "#1b1b1c"
+  canvas: "#050506"
+  panel: "#0c0c0f"
   raised: "#303032"
   field: "#111112"
   light-panel: "#eeeeec"
@@ -12,8 +12,8 @@ colors:
   ink: "#141414"
 typography:
   display:
-    fontFamily: "Manrope Variable, sans-serif"
-    fontSize: "clamp(28px, 3vw, 36px)"
+    fontFamily: "Oswald Variable, sans-serif"
+    fontSize: "clamp(32px, 4vw, 48px)"
     fontWeight: 600
     lineHeight: 1.15
     letterSpacing: "-0.045em"
@@ -45,11 +45,11 @@ components:
 
 ## Overview
 
-XEINTY feels like a compact music device in studio light: a nearly black workspace, a luminous silver player, sculpted graphite controls and monochrome project artwork. The design follows the user's reference image while keeping the actual beatmaker workflow and honest demo states.
+The Mini App uses the XEINTY marketplace visual language across its workspace and public profiles. Near-black glass panels frame monochrome cover art and compact player controls.
 
 ## Colors
 
-The canvas and work panels use a neutral graphite ramp. The current-beat card and upload action carry the brightest silver. Text has three roles: near white for content, mid gray for supporting copy and dark ink on light surfaces. Directional neutral highlights create depth; there are no colored glows.
+Near-black and graphite surfaces use directional highlights and fine neutral borders. White playback buttons provide a consistent interaction across the library and player.
 
 ### Light theme
 
@@ -57,7 +57,7 @@ The optional light theme uses a soft neutral canvas, white work surfaces and gra
 
 ## Typography
 
-Manrope is used throughout, including Cyrillic headings, track names, labels and controls. Page titles are 27–36px and medium weight; sections are 16–22px. Small metadata is at least 11px, while mobile text inputs are 16px to avoid zoom and improve legibility.
+Oswald sets primary headings, Manrope carries the interface, and JetBrains Mono distinguishes BPM, musical key, and playback time. Mobile text inputs use 16px type.
 
 ## Layout
 
@@ -65,7 +65,7 @@ Desktop uses a 216px rail and a content column capped at 870px. Below 840px the 
 
 ## Elevation & Depth
 
-Graphite surface steps, metallic edge highlights and soft dark shadows create depth. The player has a bright shoulder and darker silver underside. Tool tiles use directional neutral illumination and bevels to suggest physical controls. Motion is limited to a short screen entrance and interaction feedback.
+Thin borders and muted highlights distinguish panels, controls, and the navigation dock. Focus indicators, short entrances, and existing pointer highlights support interaction. The library and loop catalog show a moving field of points inspired by the marketplace hero. The Canvas 2D effect pauses when the page is hidden and stays still when reduced motion is enabled.
 
 ## Shapes
 
@@ -73,7 +73,7 @@ The light player has 24px corners, work panels 18–22px, small controls 9–12p
 
 ## Components
 
-The featured project shows a cover, a decorative demo waveform, an audio availability state and an action to open the beat. Demo projects offer a publication shortcut instead of a false play control; a real uploaded audio file enables playback. The publication workspace holds a single-beat selector with Telegram and YouTube editors and video export, plus a Telegram-only batch mode that selects saved beats first and accepts device files as an option. Beat detail holds data and an honest statistics state with publication links. The upload action opens the working new-bit form. Recent demo projects use small waveform thumbnails; uploaded beats retain their real cover.
+The featured project shows its cover, an audio availability state and an action to open the beat. Demo projects offer a publication shortcut instead of a false play control; a real uploaded audio file enables playback. The publication workspace holds a single-beat selector with Telegram and YouTube editors and video export, plus a Telegram-only batch mode that selects saved beats first and accepts device files as an option. Beat detail holds data and an honest statistics state with publication links. The upload action opens the working new-bit form. Demo projects and uploaded recordings use their existing cover artwork.
 
 ## Do's and Don'ts
 
