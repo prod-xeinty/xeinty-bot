@@ -66,9 +66,3 @@ The artist / producer choice is self-declared account metadata for the interface
 Новые пользователи после входа через Telegram выбирают роль в профиле. Вход не запрашивает телефон, почту и доступ к сообщениям.
 
 [Telegram Login](https://core.telegram.org/bots/telegram-login) · [Пример настройки в Supabase](https://supabase.com/docs/guides/self-hosting/self-hosted-custom-oauth-providers#example-telegram)
-
-### Вход и регистрация по ссылке из письма
-
-В шаблоне **Magic Link** Supabase должна быть ссылка `{{ .ConfirmationURL }}`. Для отправки писем пользователям нужен настроенный SMTP. Ссылка возвращает пользователя в профиль. В режиме входа новый аккаунт автоматически не создаётся.
-
-[Документация Supabase](https://supabase.com/docs/guides/auth/auth-email-passwordless)

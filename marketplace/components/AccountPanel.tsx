@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AudioLines, LogOut, Mail, Mic2, Send, UserRound } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AudioLines, LogOut, Mic2, Send, UserRound } from 'lucide-react';
 import { ACCOUNT_ROLES, TELEGRAM_LOGIN_ENABLED, accountClient, getAccountRole, getConfirmationUrl, isYandexEnabled, useMarketplaceAccount, type AccountRole } from '@/lib/account';
 import { motion, useReducedMotion } from 'motion/react';
 
@@ -53,8 +53,6 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [useEmailLink, setUseEmailLink] = useState(false);
-  const emailRef = useRef<HTMLInputElement>(null);
   const user = session?.user;
   const reduceMotion = useReducedMotion();
   const accountRole = getAccountRole(user?.user_metadata.account_role);
@@ -115,22 +113,6 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
         const { error: failure } = await accountClient.auth.updateUser({ data: { display_name: displayName, account_role: selectedRole } });
         if (failure) setError(authMessage(failure.code, mode));
         else setStatus('Профиль сохранён.');
-      } else if (useEmailLink) {
-        const { error: failure } = await accountClient.auth.signInWithOtp({
-          email,
-          options: {
-            shouldCreateUser: mode === 'register',
-            emailRedirectTo: getConfirmationUrl(),
-            ...(mode === 'register' ? { data: { display_name: displayName, account_role: selectedRole } } : {}),
-          },
-        });
-        if (failure && !(mode === 'login' && failure.code === 'otp_disabled')) {
-          setError(authMessage(failure.code, mode));
-        } else {
-          setStatus(mode === 'register'
-            ? 'Проверьте почту и откройте ссылку, чтобы завершить регистрацию.'
-            : 'Если аккаунт с этой почтой существует, на неё придёт ссылка для входа.');
-        }
       } else if (mode === 'register') {
         const { data, error: failure } = await accountClient.auth.signUp({
           email,
@@ -214,17 +196,8 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
               Продолжить с Telegram
             </button>
             {!TELEGRAM_LOGIN_ENABLED && <p id="telegram-auth-status" className="text-center text-xs text-zinc-400">Вход через Telegram пока не подключён.</p>}
-            <button type="button" aria-pressed={useEmailLink} className={button + ' w-full aria-pressed:border-white/50 aria-pressed:bg-white/10'} disabled={busy} onClick={() => {
-              setUseEmailLink((current) => !current);
-              setStatus('');
-              setError('');
-              emailRef.current?.focus();
-            }}>
-              <Mail className="size-[17px]" aria-hidden="true" />
-              {useEmailLink ? 'Использовать пароль' : 'Продолжить по ссылке из письма'}
-            </button>
             {yandexAvailable === false && <p id="yandex-auth-status" className="text-center text-xs text-zinc-400">Яндекс ID пока недоступен. Можно войти по почте.</p>}
-            <div className="flex items-center gap-3 text-xs text-zinc-400 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">{useEmailLink ? 'Вход по ссылке' : 'или через почту и пароль'}</div>
+            <div className="flex items-center gap-3 text-xs text-zinc-400 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">или через почту и пароль</div>
           </div>
         )}
 
@@ -241,16 +214,16 @@ export default function AccountPanel({ mode }: { mode: AccountMode }) {
             ) : (
               <>
                 <label className="text-sm text-zinc-200">Электронная почта
-                  <input ref={emailRef} className={field} name="email" type="email" autoComplete="email" maxLength={254} required />
+                  <input className={field} name="email" type="email" autoComplete="email" maxLength={254} required />
                 </label>
-                {!useEmailLink && <label className="text-sm text-zinc-200">Пароль
+                <label className="text-sm text-zinc-200">Пароль
                   <input className={field} name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 8 : undefined} maxLength={128} required />
-                </label>}
+                </label>
               </>
             )}
             <div className="flex flex-wrap gap-2">
               <button className={primary} type="submit" disabled={busy}>
-                {busy ? 'Подождите…' : mode === 'profile' ? 'Сохранить профиль' : useEmailLink ? 'Отправить ссылку' : mode === 'register' ? 'Создать аккаунт' : 'Войти'}
+                {busy ? 'Подождите…' : mode === 'profile' ? 'Сохранить профиль' : mode === 'register' ? 'Создать аккаунт' : 'Войти'}
               </button>
               {mode === 'profile' && <button type="button" onClick={signOut} className={button} disabled={busy}><LogOut className="size-4" aria-hidden="true" />Выйти</button>}
             </div>
