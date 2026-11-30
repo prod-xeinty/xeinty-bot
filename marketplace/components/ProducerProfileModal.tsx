@@ -1,7 +1,5 @@
 'use client';
 
-import Image from 'next/image';
-import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
 import { Check, Pause, Play, X } from 'lucide-react';
 import { formatPriceRub } from '@/lib/marketplace';
 import type { Beat, Producer } from '@/lib/types';
@@ -29,7 +27,6 @@ export default function ProducerProfileModal({
 }: ProducerProfileModalProps) {
   if (!producer) return null;
 
-  const isXeinty = producer.id === 'xeinty';
 
   return (
     <div
@@ -61,28 +58,15 @@ export default function ProducerProfileModal({
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/12 bg-white/[0.04] p-5">
           <div className="flex items-center gap-4">
-            {isXeinty ? (
-              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border border-white/25 bg-black/75 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
-                <Image
-                  src={xeintyLogo}
-                  alt="XEINTY"
-                  width={48}
-                  height={48}
-                  referrerPolicy="no-referrer"
-                  className="h-11 w-11 object-contain"
-                />
-              </div>
-            ) : (
-              <div
+            <div
                 aria-hidden="true"
                 style={{
                   background: `linear-gradient(135deg, ${producer.accentFrom}, ${producer.accentTo})`,
                 }}
                 className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-white/25 font-display text-2xl text-white"
               >
-                {producer.name.slice(0, 2)}
+                {producer.name.slice(0, 2).toUpperCase()}
               </div>
-            )}
             <div>
               <div className="flex items-center gap-2 text-lg font-bold text-white">
                 <span>{producer.name}</span>

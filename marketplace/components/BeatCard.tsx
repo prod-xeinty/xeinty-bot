@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { Check, Heart, Pause, Play } from 'lucide-react';
 import { BEAT_COVER_MAP } from './beatCovers';
 import { getBeatWaveformBars, makeProceduralCoverDataUri } from '@/lib/coverArt';
@@ -10,6 +11,7 @@ import type { Beat, Producer } from '@/lib/types';
 
 interface BeatCardProps {
   beat: Beat;
+  href?: string;
   producer: Producer;
   isCurrent: boolean;
   isPlaying: boolean;
@@ -23,6 +25,7 @@ interface BeatCardProps {
 
 export default function BeatCard({
   beat,
+  href,
   producer,
   isCurrent,
   isPlaying,
@@ -104,7 +107,7 @@ export default function BeatCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="truncate text-[17px] font-bold tracking-[-0.01em] text-white">
-              {beat.title}
+              {href ? <Link href={href} className="hover:underline underline-offset-4">{beat.title}</Link> : beat.title}
             </h3>
             <button
               type="button"

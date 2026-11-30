@@ -1,7 +1,5 @@
 'use client';
 
-import Image from 'next/image';
-import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
 import { Check } from 'lucide-react';
 import { handleGlassTiltLeave, handleGlassTiltMove } from '@/lib/glassMotion';
 import type { Producer } from '@/lib/types';
@@ -17,7 +15,6 @@ export default function ProducerCard({
   beatCount,
   onOpen,
 }: ProducerCardProps) {
-  const isXeinty = producer.id === 'xeinty';
 
   return (
     <button
@@ -28,28 +25,15 @@ export default function ProducerCard({
       className="glass-panel glass-card-fx flex w-full flex-col gap-4 rounded-2xl p-6 text-left"
     >
       <div className="flex items-center gap-3.5">
-        {isXeinty ? (
-          <div className="glass-control grid h-14 w-14 shrink-0 place-items-center rounded-full p-2">
-            <Image
-              src={xeintyLogo}
-              alt="XEINTY"
-              width={36}
-              height={36}
-              referrerPolicy="no-referrer"
-              className="h-9 w-9 object-contain"
-            />
-          </div>
-        ) : (
-          <div
+        <div
             aria-hidden="true"
             style={{
               background: `linear-gradient(135deg, ${producer.accentFrom}, ${producer.accentTo})`,
             }}
             className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-white/20 font-display text-xl tracking-[0.04em] text-white"
           >
-            {producer.name.slice(0, 2)}
+            {producer.name.slice(0, 2).toUpperCase()}
           </div>
-        )}
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[17px] font-bold text-white">
             <span className="truncate">{producer.name}</span>

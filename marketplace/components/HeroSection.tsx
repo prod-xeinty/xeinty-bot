@@ -1,7 +1,6 @@
 'use client';
 
-import Image from 'next/image';
-import xeintyLogo from '@/public/assets/aistudio/xeinty-logo_11baf69f.png';
+import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -19,7 +18,7 @@ export default function HeroSection({
   return (
     <section
       id="hero"
-      className="relative flex min-h-screen flex-col items-center justify-center px-6 pt-24 pb-28"
+      className="relative flex min-h-screen flex-col items-center justify-center px-6 pt-32 pb-20"
     >
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -27,18 +26,6 @@ export default function HeroSection({
         transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
         className="flex max-w-5xl -translate-y-2 flex-col items-center text-center"
       >
-        <div className="mb-5 flex flex-col items-center">
-          <Image
-            src={xeintyLogo}
-            alt="Логотип"
-            width={68}
-            height={68}
-            priority
-            referrerPolicy="no-referrer"
-            className="h-14 w-14 md:h-[68px] md:w-[68px] object-contain drop-shadow-[0_0_24px_rgba(255,255,255,0.22)]"
-          />
-        </div>
-
         <h1 className="font-display text-[clamp(58px,11vw,148px)] leading-[0.92] font-normal tracking-[-0.012em] text-white uppercase [text-wrap:balance] drop-shadow-[0_18px_52px_rgba(0,0,0,0.85)]">
           Звук, а не шум.
         </h1>
@@ -50,8 +37,7 @@ export default function HeroSection({
         </p>
 
         <div className="mt-9">
-          <a
-            href="#catalog"
+          <Link href="/beats/"
             aria-label="Перейти к каталогу битов"
             onPointerEnter={() => onHoverCtaChange(true)}
             onPointerLeave={() => onHoverCtaChange(false)}
@@ -60,7 +46,7 @@ export default function HeroSection({
             className="glass-control grid h-14 w-14 md:h-[60px] md:w-[60px] place-items-center rounded-full text-white transition-all duration-300 hover:scale-105 hover:bg-white hover:text-[#09090b]"
           >
             <ArrowDown className="h-[22px] w-[22px]" strokeWidth={1.6} />
-          </a>
+          </Link>
         </div>
 
         <div className="mt-11 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase tabular-nums">
