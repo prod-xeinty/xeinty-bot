@@ -1,8 +1,8 @@
-name: Deploy Mini App to GitHub Pages
+name: Deploy XEINTY to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/beat-marketplace]
   workflow_dispatch:
 
 permissions:
@@ -19,16 +19,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            marketplace/package-lock.json
       - run: npm ci
       - run: npm run build
         env:
-          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - run: npm ci
+        working-directory: marketplace
+      - run: npm run build
+        working-directory: marketplace
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/marketplace
+      - run: mv marketplace/out dist/marketplace
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
