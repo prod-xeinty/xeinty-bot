@@ -1,7 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 const table = 'producer_deals'
-const fields = 'id,title,contact,chat_url,amount_minor,currency,notes,created_at,updated_at,completed_at,beat_id,sale_type,follow_up_on,follow_up_action'
+const fields = 'id,title,contact,chat_url,amount_minor,currency,notes,created_at,updated_at,completed_at,beat_id,sale_type,follow_up_on,follow_up_action,request_license'
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const timestamp = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/
 const currencies = new Set(['RUB', 'USD', 'EUR'])

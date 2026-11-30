@@ -85,21 +85,21 @@ export function ProfileSettings({ initData }: { initData: string }) {
   </section>
 }
 
-export function ProfileBeatVisibility({ initData, beatId, listed, sold, audioPublic, loop, onChange, openProfile }: {
-  initData: string; beatId: string; listed: boolean; sold: boolean; audioPublic: boolean; loop: boolean; onChange: (listed: boolean, sold: boolean, audioPublic: boolean) => void; openProfile: () => void
+export function ProfileBeatVisibility({ initData, beatId, listed, sold, audioPublic, coverPublic, loop, onChange, openProfile }: {
+  initData: string; beatId: string; listed: boolean; sold: boolean; audioPublic: boolean; coverPublic: boolean; loop: boolean; onChange: (listed: boolean, sold: boolean, audioPublic: boolean, coverPublic: boolean) => void; openProfile: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [needsProfile, setNeedsProfile] = useState(false)
 
-  async function toggle(visibility: string, shareAudio = audioPublic) {
+  async function toggle(visibility: string, shareAudio = audioPublic, shareCover = coverPublic) {
     if (busy) return
     setBusy(true)
     setError('')
     setNeedsProfile(false)
     try {
-      const result = await setProfileBeat(initData, beatId, visibility === 'public', visibility === 'sold', shareAudio)
-      onChange(result.listed, result.sold, result.audioPublic)
+      const result = await setProfileBeat(initData, beatId, visibility === 'public', visibility === 'sold', shareAudio, shareCover)
+      onChange(result.listed, result.sold, result.audioPublic, result.coverPublic)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Не удалось изменить видимость.')
       setNeedsProfile(Boolean(failure && typeof failure === 'object' && 'status' in failure && failure.status === 409))
@@ -114,6 +114,10 @@ export function ProfileBeatVisibility({ initData, beatId, listed, sold, audioPub
     {listed && <label className="batch-cover-toggle">
       <input type="checkbox" checked={audioPublic} disabled={busy} onChange={(event) => void toggle('public', event.currentTarget.checked)} />
       Открыть аудио посетителям профиля
+    </label>}
+    {listed && <label className="batch-cover-toggle">
+      <input type="checkbox" checked={coverPublic} disabled={busy} onChange={(event) => void toggle('public', audioPublic, event.currentTarget.checked)} />
+      Показывать обложку в витрине
     </label>}
     {listed && <p className="form-hint">Открытый аудиофайл доступен целиком.</p>}
     {error && <p className="video-error" role="alert">{error}</p>}

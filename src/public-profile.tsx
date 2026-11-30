@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Heart, Music2, Play } from 'lucide-react'
-import { getPublicProfile, publicAudioUrl, requestCatalogBeat } from './cloud-beats'
+import { ArrowUpRight, ChevronDown, Heart, Music2, Play, Search, X } from 'lucide-react'
+import { getPublicProfile, publicAudioUrl, publicCoverUrl, requestCatalogBeat } from './cloud-beats'
 import { profileSlugPattern, type PublicProfile, type PublicProfileBeat } from '../supabase/functions/beats/profile-format'
+import logo from './assets/xeinty-logo.png'
+import { ParticleValley } from './particle-valley'
 import { canonicalKeyOptions } from './music-key'
 import { getTelegramWebApp } from './telegram'
 import { profileFromStart, publicProfileUrl, telegramProfileUrl } from './profile-url'
@@ -45,6 +47,8 @@ function PublicProducer({ slug }: { slug: string }) {
   const filters = new URLSearchParams({ kind, q: query, tags, key, min: minBpm, max: maxBpm }).toString()
 
   const pagination = useRef<AbortController | null>(null)
+  const inquiryDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { if (inquiry) inquiryDialog.current?.showModal() }, [inquiry])
 
   useEffect(() => { app?.ready() }, [app])
 
@@ -121,14 +125,18 @@ function PublicProducer({ slug }: { slug: string }) {
   }
 
   const toolbar = <>
-    <div className="catalog-top">
-      <p className="producer-wordmark">XEINTY</p>
-      <button type="button" className="producer-button" aria-expanded={showFavorites} onClick={() => setShowFavorites(!showFavorites)}>Избранное · {favorites.length}</button>
+    <div className="catalog-top catalog-masthead">
+      <a className="producer-wordmark" href={import.meta.env.BASE_URL} aria-label="XEINTY — на главную">
+        <img src={logo} width={32} height={32} alt="" /> XEINTY
+      </a>
+      <button type="button" className="producer-button" aria-expanded={showFavorites} onClick={() => setShowFavorites(!showFavorites)}><Heart size={15} aria-hidden="true" /> Избранное{favorites.length > 0 ? ' · ' + favorites.length : ''}</button>
     </div>
     {showFavorites && <section className="catalog-favorites" aria-label="Избранное">
       {favorites.length ? favorites.map((item) => <a key={item.slug + item.id} className="producer-button"
         href={app ? telegramProfileUrl(item.slug) : publicProfileUrl(item.slug)}>{item.title} · @{item.slug}</a>) : <p>Список пока пуст.</p>}
     </section>}
+    <details className="catalog-lookup" open={slug ? undefined : true}>
+      <summary><Search size={16} aria-hidden="true" /> Найти профиль <ChevronDown size={15} aria-hidden="true" /></summary>
     <form className="catalog-top" onSubmit={(event) => {
       event.preventDefault()
       const target = profileSearch.trim().replace(/^@/, '').toLowerCase()
@@ -140,6 +148,7 @@ function PublicProducer({ slug }: { slug: string }) {
       <label>Профиль по @нику <input value={profileSearch} onChange={(event) => setProfileSearch(event.target.value)} placeholder="@xeinty" /></label>
       <button className="producer-button">Открыть</button>
     </form>
+    </details>
   </>
   if (!slug) return <main className="producer-page">{toolbar}<h1>Найти профиль</h1></main>
   if (!validLink || (!profile && error)) return <main className="producer-page">{toolbar}
@@ -149,39 +158,54 @@ function PublicProducer({ slug }: { slug: string }) {
 
   const initials = profile.name.split(/\s+/).slice(0, 2).map((part) => [...part][0]).join('').toUpperCase()
   return <main className="producer-page">{toolbar}
-    <header className="producer-header">
-      <div className="producer-avatar" aria-hidden="true">{initials}</div>
-      <p className="producer-handle">@{profile.slug}</p>
-      <h1>{profile.name}</h1>
+    <header className="producer-header storefront-hero">
+      <ParticleValley />
+      <div className="storefront-identity">
+        <div className="producer-avatar" aria-hidden="true">{initials}</div>
+        <div><p className="producer-handle">@{profile.slug}</p><h1>{profile.name}</h1></div>
+      </div>
       {profile.bio && <p className="producer-bio">{profile.bio}</p>}
       {profile.contact && <a className="producer-button" href={'https://t.me/' + encodeURIComponent(profile.contact)}
-        target="_blank" rel="noreferrer">Написать в Telegram</a>}
+        target="_blank" rel="noreferrer">Написать в Telegram <ArrowUpRight size={16} aria-hidden="true" /></a>}
     </header>
     <section className="producer-catalog" aria-labelledby="beat-list">
-      <h2 id="beat-list">Каталог</h2>
-      <div className="catalog-actions" aria-label="Тип записи">
+      <div className="storefront-section-head"><h2 id="beat-list">Каталог</h2>
+      <div className="catalog-actions catalog-tabs" aria-label="Тип записи">
         <button type="button" className="producer-button" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>Все записи</button>
         <button type="button" className="producer-button" aria-pressed={kind === 'beats'} onClick={() => setKind('beats')}>Биты</button>
         <button type="button" className="producer-button" aria-pressed={kind === 'loops'} onClick={() => setKind('loops')}>Лупы</button>
-      </div>
+      </div></div>
       <div className="catalog-filters">
-        <label>Название <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <label>Название <input type="search" placeholder="Поиск по каталогу" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <details className="catalog-advanced">
+          <summary>Фильтры{tags || key || minBpm || maxBpm ? ' · активны' : ''}<ChevronDown size={16} aria-hidden="true" /></summary>
+          <div className="catalog-advanced-fields">
         <label>Теги или стиль <input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
         <label>BPM от <input type="number" min="1" max="300" value={minBpm} onChange={(event) => setMinBpm(event.target.value)} /></label>
         <label>BPM до <input type="number" min="1" max="300" value={maxBpm} onChange={(event) => setMaxBpm(event.target.value)} /></label>
         <label>Тональность <select value={key} onChange={(event) => setKey(event.target.value)}>
           <option value="">Любая</option>{canonicalKeyOptions.map((key) => <option key={key}>{key}</option>)}
         </select></label>
+          </div>
+        </details>
       </div>
-      {loading && next === null ? <p role="status">Ищем записи…</p> : displayed.length ? <ul>{displayed.map((beat) => {
-        const detail = [beat.bpm && beat.bpm !== '—' ? beat.bpm + ' BPM' : '', beat.key !== '—' ? beat.key : '', beat.tags !== 'без тегов' ? beat.tags : ''].filter(Boolean).join(' · ')
-        return <li key={beat.id}><Music2 size={18} aria-hidden="true" />
-          <div><strong>{beat.title}</strong>{detail && <small>{detail}</small>}
+      {loading && next === null ? <p role="status">Ищем записи…</p> : displayed.length ? <ul className="storefront-grid">{displayed.map((beat) => {
+        const detail = [beat.bpm && beat.bpm !== '—' ? beat.bpm + ' BPM' : '', beat.key !== '—' ? beat.key : ''].filter(Boolean).join(' · ')
+        return <li className="storefront-card" key={beat.id}>
+          <div className="storefront-art">
+            <img className="storefront-mark" src={logo} alt="" />
+            {beat.artwork && <img className="storefront-cover" src={publicCoverUrl(slug, beat.id)} alt="" loading="lazy"
+              onError={(event) => { event.currentTarget.hidden = true }} />}
+            <small>{beat.loop ? 'Луп' : 'Бит'}{detail ? ' · ' + detail : ''}</small>
+            {beat.playable && <button className="storefront-play" type="button" aria-label={'Слушать ' + beat.title}
+              onClick={() => setPlaying(beat.id)}><Play size={19} aria-hidden="true" fill="currentColor" /></button>}
+          </div>
+          <div className="storefront-card-body"><h3>{beat.title}</h3>
+            {beat.tags && beat.tags !== 'без тегов' && <small>{beat.tags}</small>}
             <div className="catalog-actions">
-              {beat.playable && <button className="producer-button" type="button" aria-label={'Слушать ' + beat.title}
-                onClick={() => setPlaying(beat.id)}><Play size={16} aria-hidden="true" /> Слушать</button>}
-              {!beat.loop && <button className="producer-button" type="button" aria-pressed={favorite(beat.id)}
-                onClick={() => toggleFavorite(beat)}><Heart size={16} aria-hidden="true" /> В избранное</button>}
+              {!beat.loop && <button className="producer-button storefront-heart" type="button" aria-pressed={favorite(beat.id)}
+                aria-label={favorite(beat.id) ? 'Убрать из избранного' : 'В избранное'}
+                onClick={() => toggleFavorite(beat)}><Heart size={18} aria-hidden="true" fill={favorite(beat.id) ? 'currentColor' : 'none'} /></button>}
               {beat.loop && beat.playable && <a className="producer-button" href={publicAudioUrl(slug, beat.id, true)}>Забрать луп</a>}
               {beat.loop && profile.acceptsBeats && <a className="producer-button" href={'https://t.me/xeintybot?start=loop_' + beat.id}>Прислать бит</a>}
               {!beat.loop && profile.contact && <button className="producer-button" type="button" onClick={() => {
@@ -190,9 +214,17 @@ function PublicProducer({ slug }: { slug: string }) {
             </div>
           </div>
         </li>
-      })}</ul> : <p>Записи не найдены.</p>}
-      {inquiry && <section className="producer-header" aria-label="Запрос лицензии">
-        <h2>{inquiry.title}</h2>
+      })}</ul> : !error && <div className="storefront-empty">
+        <Music2 size={26} aria-hidden="true" />
+        <h3>{query || tags || key || minBpm || maxBpm || kind !== 'all' ? 'Под фильтры ничего не подошло' : 'Каталог пока пуст'}</h3>
+        {query || tags || key || minBpm || maxBpm || kind !== 'all' ? <button className="producer-button" type="button" onClick={() => {
+          setQuery(''); setTags(''); setKey(''); setMinBpm(''); setMaxBpm(''); setKind('all')
+        }}>Сбросить фильтры</button> : <p>Здесь появятся биты и лупы, которые автор откроет для прослушивания или покупки.</p>}
+      </div>}
+      {inquiry && <dialog ref={inquiryDialog} className="producer-header storefront-inquiry" aria-labelledby="inquiry-title"
+        onCancel={(event) => { if (sending) event.preventDefault(); else setInquiry(undefined) }}>
+        <button className="producer-button storefront-close" type="button" aria-label="Закрыть" disabled={sending} onClick={() => setInquiry(undefined)}><X size={17} /></button>
+        <h2 id="inquiry-title">{inquiry.title}</h2>
         <label>Лицензия <select value={license} disabled={sending} onChange={(event) => { setLicense(event.target.value); setChat('') }}>
           {['MP3', 'WAV', 'Exclusive'].map((value) => <option key={value}>{value}</option>)}
         </select></label>
@@ -200,10 +232,10 @@ function PublicProducer({ slug }: { slug: string }) {
           {chat ? <a className="producer-button" href={chat}>Открыть чат</a>
             : app ? <button className="producer-button" type="button" disabled={sending} onClick={() => void submitInquiry()}>Отправить запрос</button>
             : <a className="producer-button" href={telegramProfileUrl(slug)}>Открыть в Telegram</a>}
-          <button className="producer-button" type="button" disabled={sending} onClick={() => setInquiry(undefined)}>Закрыть</button>
+
         </div>
         {inquiryError && <p role="alert">{inquiryError}</p>}
-      </section>}
+      </dialog>}
       {next !== null && <button className="producer-button" type="button" disabled={loading} onClick={more}>
         {loading ? 'Загружаем…' : 'Показать ещё'}
       </button>}

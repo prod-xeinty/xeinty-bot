@@ -18,6 +18,7 @@ export type StoredBeat = {
   listedOnProfile?: boolean
   soldExclusive?: boolean
   profileAudioPublic?: boolean
+  profileCoverPublic?: boolean
   loopAuthorId?: string | null
   telegramCaption: string
   youtubeTitle?: string
