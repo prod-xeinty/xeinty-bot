@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -37,7 +36,7 @@ export default function HeroSection({
         </p>
 
         <div className="mt-9">
-          <Link href="/beats/"
+          <a href="#catalog"
             aria-label="Перейти к каталогу битов"
             onPointerEnter={() => onHoverCtaChange(true)}
             onPointerLeave={() => onHoverCtaChange(false)}
@@ -46,7 +45,7 @@ export default function HeroSection({
             className="glass-control grid h-14 w-14 md:h-[60px] md:w-[60px] place-items-center rounded-full text-white transition-all duration-300 hover:scale-105 hover:bg-white hover:text-[#09090b]"
           >
             <ArrowDown className="h-[22px] w-[22px]" strokeWidth={1.6} />
-          </Link>
+          </a>
         </div>
 
         <div className="mt-11 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase tabular-nums">

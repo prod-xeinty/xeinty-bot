@@ -18,3 +18,9 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.e
 In Supabase Auth, enable email and password, keep email confirmation enabled, and allow `https://prod-xeinty.github.io/xeinty-bot/marketplace/profile/` in **URL Configuration → Redirect URLs**. For local registration also allow `http://localhost:3000/profile/`. Configure custom SMTP for public registration. The default mailer only delivers to permitted project team addresses. [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp)
 
 The personal profile saves its display name to the signed-in account's user metadata. It does not grant producer privileges or modify the Telegram application's data.
+
+### Quick sign-in
+
+Enable Google under Supabase Auth → Sign In / Providers and enter a Web OAuth Client ID and Secret there. For the Google OAuth client use `https://prod-xeinty.github.io` as the application origin and the callback URL shown in the Supabase provider settings as the authorized redirect URI. Keep the marketplace profile address in the Supabase redirect allowlist. The app enables the Google button based on the project's public Auth settings.
+
+The artist / producer choice is self-declared account metadata for the interface. It must not be used as server-side authorization for publishing, purchases or payment operations.
