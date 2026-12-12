@@ -25,7 +25,7 @@ export function ParticleValley() {
       if (!context) return
       const scale = Math.max(width * .69, height * .67)
       context.clearRect(0, 0, width, height)
-      context.fillStyle = light ? '#39495e' : '#c8e3ff'
+      context.fillStyle = light ? '#484848' : '#ededed'
       offsetX += (pointer.x - offsetX) * .075
       offsetY += (pointer.y - offsetY) * .075
       const drift = elapsed * 3.7

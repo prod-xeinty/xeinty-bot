@@ -171,8 +171,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     ? selectedOwnVideo ? [selectedOwnVideo.name, selectedOwnVideo.size, selectedOwnVideo.lastModified].join(':') : 'own'
     : videoResult?.beatId === selected.id ? videoResult.url : 'generated'
   const audioPlayer = useAudioPlayer(notify)
-  const [discoveryTrack, setDiscoveryTrack] = useState<Track>()
-  const activeDiscovery = discoveryTrack && discoveryTrack.id === audioPlayer.trackId ? discoveryTrack : undefined
+  const activeDiscovery = audioPlayer.queuedTrack
   const playingTrack = beats.find((beat) => beat.id === audioPlayer.trackId)
 
   function sourcePostLink(url: string) {
@@ -452,7 +451,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   }, [webApp])
 
   useEffect(() => {
-    const surface = theme === 'light' ? '#f1f1ef' : '#050506'
+    const surface = theme === 'light' ? '#f7f7f7' : '#0b0b0b'
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", surface)
     try { localStorage.setItem('xeinty-theme', theme) } catch { /* The choice still applies to this session. */ }
@@ -1035,7 +1034,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
         <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav data-has-active={activeNavIndex >= 0} style={{ '--nav-i': Math.max(0, activeNavIndex) } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} /><span>{label}</span><ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
         <main className="main-content" key={isLoopPage ? 'loop-workspace' : screen}>
           {screen === 'discover' && <Discovery session={statsSession} username={telegramUser?.username}
-            player={audioPlayer} play={track => { setDiscoveryTrack(track); audioPlayer.toggle(track) }}
+            player={audioPlayer}
             profile={() => navigate('profile')} library={() => navigate(homeScreen)} />}
           {isLoopPage && <LoopWorkspace page={screen} initData={statsSession} channels={channels} importRevision={importRevision} pendingImports={screen === 'loops' ? pendingAudioPanel() : null}
             moreLibrary={moreCloudBeats()} addLoop={() => navigate('create')}

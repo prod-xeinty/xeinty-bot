@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
+import { profileSlugPattern } from './profile-format.ts'
 type Fields = Record<string, unknown>
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
@@ -7,6 +8,21 @@ export async function discovery(db: SupabaseClient, actor: number, body: Fields,
   const fail = (error: string, status = 400) => ({ status, data: { error } })
   const { op, mode, kind, request, track } = body
   const p: Fields = {}
+  if (op === 'subscription') {
+    const { operation, slug } = body
+    if (typeof operation !== 'string' || !['list', 'status', 'follow', 'unfollow'].includes(operation))
+      return fail('Неизвестное действие.')
+    if (operation !== 'list' && (typeof slug !== 'string' || !profileSlugPattern.test(slug)))
+      return fail('Проверь адрес профиля.')
+    const { data, error } = await db.rpc('creator_subscription', {
+      actor,
+      target: operation === 'list' ? '' : slug,
+      operation,
+    })
+    if (error) throw error
+    if (!data) return fail('Автор сейчас недоступен.', 404)
+    return { data, status: 200 }
+  }
   if (op === 'activity') {
     const { ids, event } = body
     if (
@@ -29,6 +45,10 @@ export async function discovery(db: SupabaseClient, actor: number, body: Fields,
     )
       return fail('Неизвестный раздел.')
     p.mode = mode
+    if (mode === 'catalog') {
+      p.following = body.following === true
+      if (typeof body.author === 'string' && profileSlugPattern.test(body.author)) p.author = body.author
+    }
     p.query = typeof body.query === 'string' ? body.query.trim().slice(0, 500) : ''
     p.kind = kind === 'beat' || kind === 'loop' ? kind : ''
     p.key = typeof body.key === 'string' ? body.key.slice(0, 40) : ''

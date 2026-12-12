@@ -1,16 +1,16 @@
 /* The silver hero and cover art use the same palette in both themes. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --light-canvas: #f1f1ef;
-  --light-panel: #fbfbf9;
-  --light-raised: #e9e9e6;
+  --light-canvas: #f7f7f7;
+  --light-panel: #fbfbfb;
+  --light-raised: #e9e9e9;
   --light-white: #fff;
   --light-ink: #171717;
-  --light-muted: #565653;
-  --light-line: #1c1c1829;
-  --light-control-line: #797975;
-  --light-hover: #1c1c1810;
-  --light-shadow: 0 10px 24px #29292612;
+  --light-muted: #565656;
+  --light-line: #1c1c1c29;
+  --light-control-line: #797979;
+  --light-hover: #1c1c1c10;
+  --light-shadow: 0 10px 24px #29292912;
   --seek-played: #242424;
   --seek-rest: #c6c6c1;
   color: var(--light-ink);
@@ -23,7 +23,7 @@
   --more-icon: var(--light-raised); --more-text: var(--light-ink); --more-muted: var(--light-muted);
 }
 [data-theme="light"] .ambient-stage {
-  --f1-c1: #d5d5d1; --f1-c2: #e9e9e6;
+  --f1-c1: #d5d5d1; --f1-c2: #e9e9e9;
   --f2-c1: #d7d7d3; --f2-c2: #eeeeeb;
 }
 [data-theme="light"] :is(button, input, textarea, a, summary):focus-visible { outline-color: var(--light-ink); }
@@ -38,7 +38,7 @@
 [data-theme="light"] :is(.desktop-rail nav button, .bottom-nav button):not(.is-active) { color: var(--light-muted); }
 [data-theme="light"] .desktop-rail nav button.is-active, [data-theme="light"] .desktop-rail nav button:hover { color: var(--light-ink); }
 [data-theme="light"] .desktop-rail nav button:hover:not(.is-active) { background: var(--light-hover); }
-[data-theme="light"] :is(.bottom-nav, .audio-dock) { background: #fbfbf9f5; border-color: var(--light-line); box-shadow: 0 10px 24px #25252229; }
+[data-theme="light"] :is(.bottom-nav, .audio-dock) { background: #fbfbfbf5; border-color: var(--light-line); box-shadow: 0 10px 24px #25252229; }
 [data-theme="light"] .bottom-nav::before { background: #292929; box-shadow: inset 0 1px 0 #ffffff25; }
 [data-theme="light"] .bottom-nav button.is-active { color: #fff; }
 [data-theme="light"] .topbar-action { background: var(--light-panel); color: var(--light-ink); border-color: var(--light-control-line); box-shadow: 0 3px 7px #25252215; }
@@ -88,7 +88,7 @@
 [data-theme="light"] :is(.beat-search:focus-within, .choice-trigger[aria-expanded="true"], .choice-trigger:not(:disabled):hover, .choice-input input[aria-expanded="true"]) {
   border-color: var(--light-ink); background: #f6f6f4; box-shadow: none;
 }
-[data-theme="light"] .choice-menu { color: var(--light-ink); border-color: var(--light-line); background: #fbfbf9f5; box-shadow: 0 14px 32px #22222227; }
+[data-theme="light"] .choice-menu { color: var(--light-ink); border-color: var(--light-line); background: #fbfbfbf5; box-shadow: 0 14px 32px #22222227; }
 [data-theme="light"] .choice-option { color: var(--light-ink); }
 [data-theme="light"] :is(.choice-option:hover:not([aria-disabled]), .choice-option.is-highlighted) { background: var(--light-hover); border-color: var(--light-line); }
 [data-theme="light"] .choice-option[aria-selected="true"] { background: #dcdcd8; border-color: #7a7a75; color: var(--light-ink); }
