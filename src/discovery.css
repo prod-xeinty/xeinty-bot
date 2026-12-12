@@ -1,0 +1,230 @@
+.discovery {
+  max-width: 860px;
+  margin: auto;
+  color: var(--xe-text);
+  overflow-wrap: anywhere;
+}
+.discovery :is(fieldset, form),
+.discovery,
+.ds-card {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.discovery fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.discovery :is(.page-heading, h2, h3, p) {
+  margin: 0;
+}
+.discovery .page-heading,
+.ds-meta,
+.ds-track,
+.ds-actions,
+.ds-tabs,
+.ds-refs,
+.ds-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.discovery .page-heading {
+  justify-content: space-between;
+}
+.discovery button {
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.discovery button:active {
+  transform: scale(0.97);
+}
+.discovery :is(.back-link, .ds-actions button) {
+  width: auto;
+  justify-self: start;
+}
+.discovery :is(.primary-button, .outline-button) {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.discovery a.outline-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  gap: 8px;
+}
+.discovery .back-link {
+  margin: 0;
+}
+.ds-switch,
+.ds-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ds-switch {
+  border: 1px solid var(--xe-line);
+  background: var(--xe-bar);
+  padding: 4px;
+  border-radius: 17px;
+}
+.ds-tabs {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--xe-line);
+}
+.ds-tabs button,
+.ds-switch button,
+.ds-refresh,
+.ds-play {
+  border: 0;
+  background: transparent;
+  color: var(--xe-muted);
+  min-height: 42px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0 4px;
+  border-radius: 13px;
+}
+.ds-switch [aria-pressed='true'],
+.discovery .ds-refresh[aria-expanded='true'] {
+  color: var(--xe-canvas);
+  background: var(--xe-text);
+}
+.ds-tabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-size: clamp(12px, 3.3vw, 15px);
+}
+.ds-tabs [aria-pressed='true'] {
+  color: var(--xe-text);
+  border-color: currentColor;
+}
+.ds-card {
+  padding: clamp(16px, 3vw, 24px);
+  background: var(--xe-panel);
+  border: 1px solid var(--xe-line);
+  border-radius: 20px;
+  box-shadow: var(--xe-shadow);
+  gap: 12px;
+}
+.discovery .ds-card h2 {
+  font: 500 clamp(23px, 4vw, 32px) / 1.2 var(--xe-display);
+}
+.ds-card p {
+  white-space: pre-line;
+  line-height: 1.55;
+}
+.discovery small,
+.ds-meta {
+  color: var(--xe-muted);
+  font: 12px/1.6 var(--xe-mono);
+}
+.discovery small:empty,
+.ds-actions:empty {
+  display: none;
+}
+.ds-meta time,
+.ds-track small {
+  margin-left: auto;
+}
+.ds-actions,
+.ds-refs,
+.ds-meta {
+  flex-wrap: wrap;
+}
+.ds-refs {
+  font-size: 14px;
+  white-space: pre-line;
+}
+.ds-refs > *,
+.ds-meta b {
+  padding: 6px 11px;
+  border: 1px solid var(--xe-line);
+  border-radius: 14px;
+  color: var(--xe-text);
+  background: var(--xe-control);
+}
+.ds-refs a,
+.ds-track a {
+  text-decoration: none;
+}
+.ds-refs svg {
+  vertical-align: middle;
+}
+.ds-track a {
+  font-size: 14px;
+  color: var(--xe-muted);
+}
+.ds-search .field {
+  flex: 1;
+  min-width: 0;
+}
+.discovery .field {
+  margin: 0;
+  min-width: 0;
+}
+.discovery textarea {
+  min-height: 90px;
+}
+.ds-refresh,
+.ds-play {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  color: var(--xe-text);
+  background: var(--xe-control);
+  border: 1px solid var(--xe-line);
+  display: grid;
+  place-items: center;
+}
+.ds-play {
+  width: 60px;
+  height: 60px;
+  color: white;
+  background: #141416;
+}
+.ds-play img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.6;
+}
+.ds-play svg {
+  position: relative;
+}
+.discovery [role='alert'] {
+  color: var(--xe-text);
+  border-left: 3px solid currentColor;
+  padding-left: 12px;
+}
+@media (hover: hover) {
+  .discovery :is(.ds-refresh, .ds-play, .ds-refs a):hover {
+    border-color: var(--xe-muted);
+  }
+  .ds-track a:hover {
+    color: var(--xe-text);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-card {
+    animation: ds-in 0.28s ease-out;
+  }
+  @keyframes ds-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

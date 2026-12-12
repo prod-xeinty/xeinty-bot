@@ -1,3 +1,5 @@
+import { Discovery } from './discovery'
+import { Compass } from 'lucide-react'
 import { YoutubeChannelSettings, YoutubeUpload } from './youtube-upload'
 import { readYoutubePresets, saveYoutubePresets, YoutubePresetEditor, YoutubePresetPicker, type YoutubePreset } from './youtube-presets'
 import { getBeatPublications, postUrl, PublicationHistory, rememberPublication } from './publication-history'
@@ -35,7 +37,7 @@ import { DirectTelegramPublication, readPublicationCover, OwnYoutubeVideo } from
 
 import { beatCaptionValues, CaptionTemplates, CaptionTools, defaultBeatCaption, readCaptionPreferences, type CaptionPlatform, TelegramChannels } from './telegram-settings'
 
-type Screen = LoopPage | 'sales' | 'library' | 'create' | 'publish' | 'channels' | 'more' | 'templates' | 'friends' | 'profile' | 'overview' | 'detail' | 'import'
+type Screen = LoopPage | 'discover' | 'sales' | 'library' | 'create' | 'publish' | 'channels' | 'more' | 'templates' | 'friends' | 'profile' | 'overview' | 'detail' | 'import'
 type DetailTab = 'data' | 'publications' | 'sales'
 type PublishMode = 'single' | 'batch' | 'planned'
 const creativeModeSwitchEnabled = false
@@ -169,6 +171,8 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     ? selectedOwnVideo ? [selectedOwnVideo.name, selectedOwnVideo.size, selectedOwnVideo.lastModified].join(':') : 'own'
     : videoResult?.beatId === selected.id ? videoResult.url : 'generated'
   const audioPlayer = useAudioPlayer(notify)
+  const [discoveryTrack, setDiscoveryTrack] = useState<Track>()
+  const activeDiscovery = discoveryTrack && discoveryTrack.id === audioPlayer.trackId ? discoveryTrack : undefined
   const playingTrack = beats.find((beat) => beat.id === audioPlayer.trackId)
 
   function sourcePostLink(url: string) {
@@ -963,16 +967,19 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     }
     notify(beat.cloud ? 'Аудио сохранено в облаке' : 'Черновик сохранён на этом устройстве')
   }
+  const discoverTab = { id: 'discover' as Screen, label: 'Поиск', Icon: Compass }
   const nav = isLoopmaker ? [
+    discoverTab,
     { id: 'loops' as Screen, label: 'Лупы', Icon: ListMusic },
     { id: 'loop-beats' as Screen, label: 'Биты', Icon: FileAudio2 },
     { id: 'loop-stats' as Screen, label: 'Статистика', Icon: AudioLines },
     { id: 'more' as Screen, label: 'Ещё', Icon: Ellipsis },
   ] : [
     { id: 'library' as Screen, label: creativeMode === 'artist' ? 'Треки' : 'Библиотека', Icon: ListMusic },
+    discoverTab,
     { id: 'publish' as Screen, label: 'Публикация', Icon: Send },
     ...(creativeMode === 'producer' ? [{ id: 'sales' as Screen, label: 'Продажи', Icon: Handshake }] : []),
-    { id: 'channels' as Screen, label: 'Каналы', Icon: Radio },
+
     { id: 'overview' as Screen, label: 'Статистика', Icon: AudioLines },
     { id: 'more' as Screen, label: 'Ещё', Icon: Ellipsis },
   ]
@@ -995,7 +1002,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
 
   const isLoopPage = screen === 'loops' || screen === 'loop-beats' || screen === 'loop-stats'
   const activeScreen = screen === 'detail' || screen === 'create' ? homeScreen : (screen === 'templates' || screen === 'friends') ? 'more'
-    : screen === 'import' || (isLoopmaker && screen === 'channels') ? isLoopmaker ? 'loops' : 'channels' : screen
+    : screen === 'import' ? homeScreen : screen === 'channels' ? 'more' : screen
   const activeModeLabel = creativeModes.find(({ id }) => id === creativeMode)!.label
   const telegramUser = webApp?.initDataUnsafe.user
   const avatarInitial = Array.from(telegramUser?.first_name.trim() ?? "")[0]?.toLocaleUpperCase("ru")
@@ -1008,9 +1015,9 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
   const activeNavIndex = nav.findIndex(({ id }) => id === activeScreen)
   const activeMobileIndex = mobileNav.findIndex(({ id }) => id === activeScreen)
 
-  return <div className={'app-shell' + (playingTrack ? ' has-audio-dock' : '')} ref={shellRef}>
+  return <div className={'app-shell' + (playingTrack || activeDiscovery ? ' has-audio-dock' : '')} ref={shellRef}>
     <div className="ambient-stage" aria-hidden="true">
-      {(screen === 'library' || screen === 'loops') ? <ParticleValley key={theme} /> : <>
+      {(screen === 'library' || screen === 'loops' || screen === 'discover') ? <ParticleValley key={theme} /> : <>
         <div className="ambient-form ambient-form--a" />
         <div className="ambient-form ambient-form--b" />
       </>}
@@ -1027,6 +1034,9 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
       <div className="workspace">
         <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav data-has-active={activeNavIndex >= 0} style={{ '--nav-i': Math.max(0, activeNavIndex) } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} />{label}<ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
         <main className="main-content" key={isLoopPage ? 'loop-workspace' : screen}>
+          {screen === 'discover' && <Discovery session={statsSession} username={telegramUser?.username}
+            player={audioPlayer} play={track => { setDiscoveryTrack(track); audioPlayer.toggle(track) }}
+            profile={() => navigate('profile')} library={() => navigate(homeScreen)} />}
           {isLoopPage && <LoopWorkspace page={screen} initData={statsSession} channels={channels} importRevision={importRevision} pendingImports={screen === 'loops' ? pendingAudioPanel() : null}
             moreLibrary={moreCloudBeats()} addLoop={() => navigate('create')}
             openLoop={(id) => {
@@ -1278,11 +1288,11 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
           {screen === 'more' && <>
             <div className="page-heading"><div><h1>Ещё</h1></div></div>
             <nav className="more-links" aria-label="Разделы">
-              {isLoopmaker ? <button type="button" className="more-link" onClick={() => navigate("channels")}>
+              <button type="button" className="more-link" onClick={() => navigate("channels")}>
                 <span className="more-link-icon"><Radio size={19} aria-hidden="true" /></span>
-                <span className="more-link-copy"><strong>Каналы Telegram</strong><small>Источники аудио</small></span>
+                <span className="more-link-copy"><strong>Каналы</strong><small>{isLoopmaker ? "Telegram" : "Telegram и YouTube"}</small></span>
                 <ChevronRight className="more-link-arrow" size={18} aria-hidden="true" />
-              </button> : <button type="button" className="more-link" onClick={() => navigate("templates")}>
+              </button>{!isLoopmaker && <button type="button" className="more-link" onClick={() => navigate("templates")}>
                 <span className="more-link-icon"><FileText size={19} aria-hidden="true" /></span>
                 <span className="more-link-copy"><strong>Шаблоны публикаций</strong><small>Подписи Telegram и пресеты YouTube</small></span>
                 <ChevronRight className="more-link-arrow" size={18} aria-hidden="true" />
@@ -1390,6 +1400,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
         </main>
       </div>
       {audioPlayer.element}
+      {activeDiscovery && <AudioDock player={audioPlayer} track={activeDiscovery} cover={<Music2 size={26} />} />}
       {playingTrack && <AudioDock player={audioPlayer} track={audioTrack(playingTrack)} cover={<Cover beat={playingTrack} className="audio-dock-cover" />} />}
       <nav className="bottom-nav" aria-label="Главная навигация" data-has-active={activeMobileIndex >= 0} style={{ '--nav-i': Math.max(0, activeMobileIndex), '--nav-count': mobileNav.length } as CSSProperties}>{mobileNav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={21} /><span>{label}</span></button>)}</nav>
       {toast && <div className="toast" role="status"><Check size={17} />{toast}</div>}

@@ -357,3 +357,7 @@ export function resumeYoutubeUpload(initData: string, uploadId: string, signal: 
 export function sendYoutubeChunk(initData: string, uploadId: string, offset: number, chunk: string, signal: AbortSignal) {
   return call<YoutubeUploadStep>(initData, 'youtube-chunk', { uploadId, offset, chunk }, signal)
 }
+
+export function discoveryAction<T>(initData: string, fields: Record<string, unknown>, signal?: AbortSignal) {
+  return call<T>(initData, 'discovery', fields, signal)
+}
