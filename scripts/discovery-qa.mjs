@@ -17,6 +17,11 @@ values('00000000-0000-0000-0000-000000000001',2,'Example','140','F minor','dark'
 await db.exec(
   await readFile(new URL('../supabase/migrations/20261212035451_music_discovery.sql', import.meta.url), 'utf8'),
 )
+await db.exec(
+  await readFile(new URL('../supabase/migrations/20261212041908_discovery_activity.sql', import.meta.url), 'utf8'),
+)
+const activity = async (actor, ids, event) =>
+  (await db.query('select * from request_activity($1,$2,$3)', [actor, ids, event])).rows
 const track = '00000000-0000-0000-0000-000000000001'
 const write = async (actor, params) =>
   (await db.query("select discovery_write($1,'tester',$2) ok", [actor, params])).rows[0].ok
@@ -32,6 +37,11 @@ assert.equal(
 const [{ id: request, mine, owner_id }] = await read(1, 'mine')
 assert.ok(mine && !owner_id)
 assert.equal((await read(2, 'catalog')).length, 0)
+assert.equal(Number((await activity(1, [request], 'view'))[0].views), 0)
+await activity(2, [request], 'view')
+assert.equal(Number((await activity(2, [request], 'view'))[0].views), 1)
+assert.equal(Number((await activity(2, [request], 'like'))[0].likes), 1)
+assert.equal(Number((await activity(2, [request], 'unlike'))[0].likes), 0)
 const list = { op: 'list', kind: 'beat', refs: 'Metro Boomin', track }
 assert.equal(await write(1, list), false)
 assert.equal(await write(2, list), true)
@@ -91,11 +101,13 @@ if (process.env.DISCOVERY_BROWSER) {
   await server.listen()
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
-    const rpc = async (name, { actor, handle, params }) => ({
+    const rpc = async (name, { actor, handle, params, ids, event }) => ({
       data:
-        name === 'discovery_read'
-          ? await read(actor, params.mode, params)
-          : (await db.query('select discovery_write($1,$2,$3) ok', [actor, handle, params])).rows[0].ok,
+        name === 'request_activity'
+          ? await activity(actor, ids, event)
+          : name === 'discovery_read'
+            ? await read(actor, params.mode, params)
+            : (await db.query('select discovery_write($1,$2,$3) ok', [actor, handle, params])).rows[0].ok,
     })
     async function open(actor, width) {
       const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' })
@@ -128,7 +140,8 @@ if (process.env.DISCOVERY_BROWSER) {
       })
       await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/')
       const click = (name) => page.getByRole('button', { name, exact: true }).click()
-      await click('Поиск')
+      await click('Каталог')
+      await click('Запросы')
       return { page, click }
     }
     const a = await open(1, 390)
@@ -138,11 +151,17 @@ if (process.env.DISCOVERY_BROWSER) {
     await a.click('Опубликовать запрос')
     await a.page.getByText('Запрос опубликован').waitFor()
     const b = await open(2, 1280)
+    await b.click('Нравится')
+    await b.page.locator('.ds-stats button[aria-pressed=true]').waitFor()
     await b.click('Отправить бит')
     await b.click('Отправить @user1')
     await b.page.getByText('Отклик отправлен').waitFor()
     await a.click('Обновить список')
-    await a.page.getByText('Открыт · Откликов 1').waitFor()
+    const stats = a.page.locator('.ds-stats').first()
+    await stats.locator('[title="Отклики"]').filter({ hasText: '1' }).waitFor()
+    assert.equal(await stats.locator('.ds-view-count').textContent(), '1')
+    assert.equal(await stats.locator('[title="Лайки"]').textContent(), '1')
+    if (process.env.PREVIEW_DIR) await a.page.screenshot({ path: process.env.PREVIEW_DIR + '/feed.png' })
     await a.page.locator('article').first().getByText('Посмотреть отклики').click()
     await a.page.getByText('Написать @user2').waitFor()
     await a.click('Слушать — Example')
@@ -150,16 +169,48 @@ if (process.env.DISCOVERY_BROWSER) {
       Array.from(document.querySelectorAll('audio')).some((el) => el.currentTime > 0),
     )
     assert(await a.page.locator('.audio-dock').isVisible())
-    await b.click('Каталог')
-    await b.click('Мои работы в каталоге')
+    await a.click('Закрыть плеер')
+    await b.click('К каталогу')
+    await b.click('Мои работы')
     await b.click('Добавить в каталог')
     await b.page.locator('[name=refs]').fill('Metro Boomin')
     await b.click('Сохранить')
     await b.page.getByText('Каталог обновлён').waitFor()
     await a.page.locator('.discovery .back-link').click()
-    await a.click('Каталог')
+    await a.click('К каталогу')
     await a.page.getByRole('searchbox').fill('metro')
-    await a.page.getByText('Example', { exact: true }).waitFor()
+    await a.page.locator('.ds-song h3').filter({ hasText: 'Example' }).waitFor()
+    await b.page.locator('.discovery .back-link').click()
+    await b.page.locator('.ds-song').first().waitFor()
+    const rail = b.page.locator('.desktop-rail')
+    await rail.hover()
+    await b.page.waitForFunction(() => document.querySelector('.desktop-rail').offsetWidth > 200)
+    await b.page.mouse.move(650, 120)
+    await b.page.waitForFunction(() => document.querySelector('.desktop-rail').offsetWidth < 100)
+    if (process.env.PREVIEW_DIR) {
+      // Extra examples for the layout preview live only in this in-memory database.
+      await db.exec(`reset role;
+        update beats set title='NO SIGNAL';
+        insert into beats(id,telegram_user_id,title,bpm,musical_key,tags) values
+        ('00000000-0000-0000-0000-000000000002',2,'MIRAGE','125','D minor','ambient'),
+        ('00000000-0000-0000-0000-000000000003',2,'Herald','170','G# minor','trap'),
+        ('00000000-0000-0000-0000-000000000004',2,'After Hours','108','F minor','r&b'),
+        ('00000000-0000-0000-0000-000000000005',2,'First Light','147','E minor','drill');
+        insert into music_listings(beat_id,kind,refs) select id,
+          case when title='MIRAGE' then 'loop' else 'beat' end,'' from beats where title<>'NO SIGNAL';
+        set role service_role`)
+      await a.page.getByRole('searchbox').fill('')
+      await a.page.getByRole('searchbox').blur()
+      await b.click('Обновить список')
+      for (const {page} of [a,b]) await page.getByText('First Light').waitFor()
+      await a.page.screenshot({ path: process.env.PREVIEW_DIR + '/catalog.png' })
+      await b.page.screenshot({ path: process.env.PREVIEW_DIR + '/wide.png' })
+    }
+    await a.page.setViewportSize({ width: 320, height: 740 })
+    await a.page.evaluate(() => (document.documentElement.dataset.theme = 'light'))
+    await a.click('Фильтры')
+    await a.page.getByText('Тональность', { exact: true }).first().waitFor()
+    if (process.env.PREVIEW_DIR) await a.page.screenshot({ path: process.env.PREVIEW_DIR + '/narrow.png' })
     for (const { page } of [a, b])
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     console.log('Browser passed')
