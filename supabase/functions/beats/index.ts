@@ -194,6 +194,12 @@ Deno.serve(async (request) => {
     if (!userId) return reply({ error: 'Открой XEINTY через Telegram заново' }, 401, origin)
     const db = client()
     const action = body.action
+    if (action === 'discovery') {
+      const { discovery } = await import('./discovery.ts')
+      const viewer = JSON.parse(new URLSearchParams(body.initData).get('user') ?? '{}')
+      const result = await discovery(db, userId, body, viewer.username)
+      return reply(result.data, result.status, origin)
+    }
     if (typeof action === 'string' && action.startsWith('profile-')) {
       const { producerProfileAction } = await import('./producer-profile.ts')
       const viewer = JSON.parse(new URLSearchParams(body.initData).get('user') ?? '{}')
