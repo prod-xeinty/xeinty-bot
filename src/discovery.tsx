@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { Authors, FollowButton } from './follows'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { discoveryAction, publicAudioUrl, publicCoverUrl } from './cloud-beats'
+import { useCatalogFavorites } from './catalog-favorites'
 import { PlayPauseIcon, type Track, type useAudioPlayer } from './audio-player'
 import { Dropdown } from './choice-menu'
 import { canonicalKeyOptions } from './music-key'
@@ -41,6 +43,7 @@ type Song = {
   bpm: string
   key: string
   tags: string
+  publishedAt?: string
   artwork: boolean
   kind?: Kind
   refs?: string
@@ -53,7 +56,6 @@ type Props = {
   session?: string
   username?: string
   player: ReturnType<typeof useAudioPlayer>
-  play: (track: Track) => void
   profile: () => void
   library: () => void
 }
@@ -87,7 +89,19 @@ function References({ text }: { text: string }) {
   )
 }
 
-export function Discovery({ session, username, play, player, profile, library }: Props) {
+export function Discovery({ session, username, player, profile, library }: Props) {
+  const { favorites, isFavorite, toggleFavorite, persisted } = useCatalogFavorites()
+  const [following, setFollowing] = useState(false)
+  const [author, setAuthor] = useState('')
+  function openAuthor(slug: string) {
+    setAuthor(slug)
+    setPage(0)
+    setFilter(blank)
+    setExpanded(false)
+    setRows([])
+    window.scrollTo({ top: 0 })
+  }
+  const [savedOnly, setSavedOnly] = useState(false)
   const [mode, setMode] = useState<Mode>('catalog')
   const [back, setBack] = useState<Mode>('catalog')
   const [brief, setBrief] = useState<Brief>()
@@ -111,6 +125,9 @@ export function Discovery({ session, username, play, player, profile, library }:
     if (browsing || mode === 'catalog') setBack(mode)
     setBrief(selected)
     setMode(next)
+    setFollowing(false)
+    setAuthor('')
+    setSavedOnly(false)
     setEditor(undefined)
     setPage(0)
     setExpanded(false)
@@ -130,6 +147,35 @@ export function Discovery({ session, username, play, player, profile, library }:
   }
   useEffect(() => {
     if (!session || mode === 'create') return
+    if (mode === 'catalog' && savedOnly && !author) {
+      const terms = filter.query.toLowerCase().trim().split(/\s+/)
+      const matches: Song[] = favorites
+        .slice()
+        .reverse()
+        .map((f) => ({
+          ...f,
+          name: f.name || '@' + f.slug,
+          bpm: f.bpm || '—',
+          key: f.key || '—',
+          tags: f.tags || '',
+          artwork: !!f.artwork,
+        }))
+        .filter((song) => {
+          const text = [song.title, song.name, song.slug, song.tags, song.refs].join(' ').toLowerCase()
+          const tempo = Number(song.bpm)
+          return (
+            (!filter.key || song.key === filter.key) &&
+            (!filter.min || tempo >= Number(filter.min)) &&
+            (!filter.max || tempo <= Number(filter.max)) &&
+            terms.every((term) => text.includes(term))
+          )
+        })
+      setRows(matches)
+      setMore(false)
+      setLoading(false)
+      setError('')
+      return
+    }
     const controller = new AbortController()
     const { signal } = controller
     setLoading(true)
@@ -139,7 +185,15 @@ export function Discovery({ session, username, play, player, profile, library }:
         try {
           const result = await discoveryAction<{ rows: (Brief | Song)[]; more: boolean }>(
             session,
-            { op: 'read', mode, request: brief?.id, ...filter, offset: page * 20 },
+            {
+              op: 'read',
+              mode,
+              author,
+              following: following && !author,
+              request: brief?.id,
+              ...filter,
+              offset: page * 20,
+            },
             signal,
           )
           if (!signal.aborted) {
@@ -162,7 +216,7 @@ export function Discovery({ session, username, play, player, profile, library }:
       clearTimeout(timer)
       controller.abort()
     }
-  }, [mode, session, brief, page, filter, revision])
+  }, [mode, session, brief, page, filter, revision, following, author, savedOnly, savedOnly ? favorites : null])
 
   const [impressions, setImpressions] = useState<Record<string, number>>({})
   const panel = useRef<HTMLElement>(null)
@@ -264,6 +318,17 @@ export function Discovery({ session, username, play, player, profile, library }:
     </label>
   )
   const category = <Dropdown label="Тип записи" options={kinds} value={kind} onChange={setKind} />
+  function playSong(song: Song) {
+    const playlist: Track[] = rows
+      .filter((item): item is Song => 'slug' in item)
+      .map((item) => ({
+        id: 'discovery:' + item.id,
+        title: item.title,
+        audioUrl: publicAudioUrl(item.slug, item.id),
+      }))
+    const track = playlist.find((item) => item.id === 'discovery:' + song.id)
+    if (track) player.toggle(track, playlist)
+  }
   function renderSong(song: Song) {
     const id = 'discovery:' + song.id
     const active = player.trackId === id
@@ -273,18 +338,26 @@ export function Discovery({ session, username, play, player, profile, library }:
         <article className={'ds-song' + (active ? ' is-current' : '')} key={song.id}>
           <button
             className="ds-play"
-            data-tint={parseInt(song.id.slice(-2), 16) % 4}
+            data-tint={parseInt(song.id.slice(-2), 16) % 5}
             aria-label={(playing ? 'Пауза — ' : 'Слушать — ') + song.title}
-            onClick={() => play({ id, title: song.title, audioUrl: publicAudioUrl(song.slug, song.id) })}
+            onClick={() => playSong(song)}
           >
-            {song.artwork && <img alt="" src={publicCoverUrl(song.slug, song.id)} />}
+            {song.artwork && (
+              <img
+                alt=""
+                src={publicCoverUrl(song.slug, song.id)}
+                onError={(e) => {
+                  e.currentTarget.hidden = true
+                }}
+              />
+            )}
             <PlayPauseIcon playing={playing} loading={active && player.loading} />
           </button>
           <div className="ds-song-name">
             <h3 title={song.title}>{song.title}</h3>
-            <a href={publicProfileUrl(song.slug)} target="_blank" rel="noreferrer">
+            <button type="button" className="author-name" onClick={() => openAuthor(song.slug)}>
               {song.name}
-            </a>
+            </button>
           </div>
           <div className="ds-tempo">
             {song.bpm && song.bpm !== '—' ? song.bpm + ' BPM' : '—'}
@@ -294,15 +367,15 @@ export function Discovery({ session, username, play, player, profile, library }:
             <span>{song.kind === 'beat' ? 'Бит' : 'Луп'}</span>
             {song.tags && song.tags !== 'без тегов' && <span title={song.tags}>{song.tags}</span>}
           </div>
-          <a
+          <button
+            type="button"
             className="ds-link"
-            href={publicProfileUrl(song.slug)}
-            target="_blank"
-            aria-label={'Витрина ' + song.name}
-            rel="noreferrer"
+            aria-label={'В избранное — ' + song.title}
+            aria-pressed={isFavorite(song.slug, song.id)}
+            onClick={() => toggleFavorite(song)}
           >
-            <ArrowUpRight size={18} />
-          </a>
+            <Heart size={17} fill={isFavorite(song.slug, song.id) ? 'currentColor' : 'none'} />
+          </button>
           {song.refs && (
             <div className="ds-song-ref">
               <References text={song.refs} />
@@ -316,9 +389,17 @@ export function Discovery({ session, username, play, player, profile, library }:
           <button
             className="ds-play"
             aria-label={(playing ? 'Пауза — ' : 'Слушать — ') + song.title}
-            onClick={() => play({ id, title: song.title, audioUrl: publicAudioUrl(song.slug, song.id) })}
+            onClick={() => playSong(song)}
           >
-            {song.artwork && <img alt="" src={publicCoverUrl(song.slug, song.id)} />}
+            {song.artwork && (
+              <img
+                alt=""
+                src={publicCoverUrl(song.slug, song.id)}
+                onError={(e) => {
+                  e.currentTarget.hidden = true
+                }}
+              />
+            )}
             <PlayPauseIcon playing={playing} loading={active && player.loading} />
           </button>
           <div>
@@ -409,8 +490,8 @@ export function Discovery({ session, username, play, player, profile, library }:
   return (
     <section ref={panel} className="discovery" data-mode={mode}>
       <div className="page-heading">
-        <h1>{mode === 'manage' ? 'Мои работы' : catalog ? 'Каталог' : 'Запросы'}</h1>
-        {session && !sub && (
+        <h1>{author ? 'Автор' : mode === 'manage' ? 'Мои работы' : catalog ? 'Каталог' : 'Запросы'}</h1>
+        {session && !sub && !author && (
           <button className="ds-feed-button" onClick={() => go(catalog ? 'feed' : 'catalog')}>
             {catalog ? (
               <>
@@ -424,7 +505,7 @@ export function Discovery({ session, username, play, player, profile, library }:
             )}
           </button>
         )}
-        {session && mode !== 'create' && (
+        {session && mode !== 'create' && mode !== 'catalog' && (
           <button
             className="ds-refresh"
             aria-label="Обновить список"
@@ -439,6 +520,21 @@ export function Discovery({ session, username, play, player, profile, library }:
         <p className="ds-card">Открой XEINTY через Telegram, чтобы увидеть запросы и каталог.</p>
       ) : (
         <fieldset disabled={busy}>
+          {author && (
+            <>
+              <button className="back-link" onClick={() => openAuthor('')}>
+                <ArrowLeft size={17} />
+                Назад
+              </button>
+              <div className="author-heading">
+                <span className="author-avatar">{author[0].toUpperCase()}</span>
+                <a target="_blank" rel="noreferrer" href={publicProfileUrl(author)}>
+                  @{author} ↗
+                </a>
+              </div>
+              <FollowButton key={author} slug={author} session={session} onChange={() => reload((n) => n + 1)} />
+            </>
+          )}
           {sub && (
             <button className="back-link" onClick={() => go(back)}>
               <ArrowLeft size={17} />
@@ -534,7 +630,7 @@ export function Discovery({ session, username, play, player, profile, library }:
                   )}
                 </div>
               )}
-              {mode === 'catalog' && (
+              {mode === 'catalog' && !author && (
                 <div className="ds-categories">
                   {[
                     { value: '', label: 'Все' },
@@ -543,15 +639,42 @@ export function Discovery({ session, username, play, player, profile, library }:
                   ].map((o) => (
                     <button
                       key={o.value}
-                      aria-pressed={filter.kind === o.value}
-                      onClick={() => change({ kind: o.value })}
+                      aria-pressed={!following && !savedOnly && filter.kind === o.value}
+                      onClick={() => {
+                        setFollowing(false)
+                        setSavedOnly(false)
+                        change({ kind: o.value })
+                      }}
                     >
                       {o.label}
                     </button>
                   ))}
-                  <button className="ds-manage" onClick={() => go('manage')}>
+                  <button
+                    type="button"
+                    aria-pressed={following}
+                    onClick={() => {
+                      setSavedOnly(false)
+                      setFollowing(!following)
+                      change(blank)
+                    }}
+                  >
+                    Подписки
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Избранное"
+                    aria-pressed={savedOnly}
+                    onClick={() => {
+                      setFollowing(false)
+                      setSavedOnly(!savedOnly)
+                      change({ kind: '' })
+                    }}
+                  >
+                    <Heart size={16} fill={savedOnly ? 'currentColor' : 'none'} />
+                  </button>
+                  <button aria-label="Мои работы" className="ds-manage" onClick={() => go('manage')}>
                     <Plus size={16} />
-                    Мои работы
+                    <span>Мои работы</span>
                   </button>
                 </div>
               )}
@@ -610,6 +733,9 @@ export function Discovery({ session, username, play, player, profile, library }:
               )}
             </>
           )}
+          {!persisted && <small role="status">Избранное доступно только до закрытия страницы.</small>}
+          {following && !author && <Authors session={session} open={openAuthor} revision={revision} />}
+          {savedOnly && !author && <small>Избранное на этом устройстве · {favorites.length}</small>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
           {mode !== 'create' &&
@@ -633,6 +759,18 @@ export function Discovery({ session, username, play, player, profile, library }:
                           </button>
                         </div>
                       </>
+                    ) : author ? (
+                      'В каталоге пока нет работ этого автора.'
+                    ) : following ? (
+                      <>
+                        <h2>Пока нет новых работ</h2>
+                        <p>Открой автора по имени под треком и нажми «Подписаться».</p>
+                        <button className="primary-button" onClick={() => go('catalog')}>
+                          Открыть каталог
+                        </button>
+                      </>
+                    ) : savedOnly ? (
+                      'Нажми на сердечко рядом с треком, чтобы добавить его в избранное.'
                     ) : mode === 'catalog' ? (
                       <>
                         <h2>Открой каталог своей музыкой</h2>
@@ -653,7 +791,7 @@ export function Discovery({ session, username, play, player, profile, library }:
                     )}
                   </div>
                 )}
-                {rows.map((r) =>
+                {rows.map((r, i) =>
                   'total' in r ? (
                     <article className="ds-post" key={r.id} data-request={!r.mine && !r.closed ? r.id : undefined}>
                       <div className="ds-avatar">{r.username[0].toUpperCase()}</div>
@@ -711,10 +849,30 @@ export function Discovery({ session, username, play, player, profile, library }:
                       </div>
                     </article>
                   ) : (
-                    renderSong(r)
+                    <Fragment key={r.id}>
+                      {following &&
+                        !author &&
+                        r.publishedAt &&
+                        new Date((rows[i - 1] as Song | undefined)?.publishedAt ?? '').toDateString() !==
+                          new Date(r.publishedAt).toDateString() && (
+                          <small className="follow-date">
+                            {new Date(r.publishedAt).toLocaleDateString('ru', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })}
+                          </small>
+                        )}
+                      {renderSong(r)}
+                    </Fragment>
                   ),
                 )}
                 <div className="ds-actions">
+                  {mode === 'catalog' && (!savedOnly || author) && (
+                    <button className="back-link" disabled={busy || loading} onClick={() => reload((n) => n + 1)}>
+                      <RefreshCw size={15} /> Обновить список
+                    </button>
+                  )}
                   {page > 0 && (
                     <button className="outline-button" onClick={() => setPage(page - 1)}>
                       Назад

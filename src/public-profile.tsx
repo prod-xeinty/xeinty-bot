@@ -11,14 +11,8 @@ import { profileFromStart, publicProfileUrl, telegramProfileUrl } from './profil
 import './public-profile.css'
 import './marketplace-theme.css'
 
-type Favorite = { slug: string; id: string; title: string }
-const favoritesKey = 'xeinty-catalog-favorites'
-function readFavorites(): Favorite[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(favoritesKey) ?? '[]')
-    return Array.isArray(saved) ? saved : []
-  } catch { return [] }
-}
+import {FollowButton} from './follows'
+import { useCatalogFavorites } from './catalog-favorites'
 
 function PublicProducer({ slug }: { slug: string }) {
   const app = getTelegramWebApp()
@@ -30,7 +24,7 @@ function PublicProducer({ slug }: { slug: string }) {
   const [key, setKey] = useState('')
   const [tags, setTags] = useState('')
   const [profileSearch, setProfileSearch] = useState('')
-  const [favorites, setFavorites] = useState(readFavorites)
+  const { favorites, toggleFavorite, isFavorite, persisted } = useCatalogFavorites()
   const [showFavorites, setShowFavorites] = useState(false)
   const [playing, setPlaying] = useState<string>()
   const [inquiry, setInquiry] = useState<PublicProfileBeat>()
@@ -102,14 +96,7 @@ function PublicProducer({ slug }: { slug: string }) {
   const displayed = beats
   const queue = displayed.filter(({ playable }) => playable)
   const activeIndex = queue.findIndex(({ id }) => id === playing)
-  const favorite = (id: string) => favorites.some((item) => item.slug === slug && item.id === id)
-
-  function toggleFavorite(beat: PublicProfileBeat) {
-    const updated = favorite(beat.id) ? favorites.filter((item) => item.slug !== slug || item.id !== beat.id)
-      : [...favorites, { slug, id: beat.id, title: beat.title }]
-    setFavorites(updated)
-    try { localStorage.setItem(favoritesKey, JSON.stringify(updated)) } catch { /* Persisted when storage is available. */ }
-  }
+  const favorite = (id: string) => isFavorite(slug, id)
 
   async function submitInquiry() {
     if (!app || !inquiry || sending) return
@@ -131,6 +118,7 @@ function PublicProducer({ slug }: { slug: string }) {
       </a>
       <button type="button" className="producer-button" aria-expanded={showFavorites} onClick={() => setShowFavorites(!showFavorites)}><Heart size={15} aria-hidden="true" /> Избранное{favorites.length > 0 ? ' · ' + favorites.length : ''}</button>
     </div>
+    {!persisted && <p role="status">Избранное доступно только до закрытия страницы.</p>}
     {showFavorites && <section className="catalog-favorites" aria-label="Избранное">
       {favorites.length ? favorites.map((item) => <a key={item.slug + item.id} className="producer-button"
         href={app ? telegramProfileUrl(item.slug) : publicProfileUrl(item.slug)}>{item.title} · @{item.slug}</a>) : <p>Список пока пуст.</p>}
@@ -164,6 +152,7 @@ function PublicProducer({ slug }: { slug: string }) {
         <div className="producer-avatar" aria-hidden="true">{initials}</div>
         <div><p className="producer-handle">@{profile.slug}</p><h1>{profile.name}</h1></div>
       </div>
+      <FollowButton session={app?.initData} slug={profile.slug}/>
       {profile.bio && <p className="producer-bio">{profile.bio}</p>}
       {profile.contact && <a className="producer-button" href={'https://t.me/' + encodeURIComponent(profile.contact)}
         target="_blank" rel="noreferrer">Написать в Telegram <ArrowUpRight size={16} aria-hidden="true" /></a>}
@@ -205,7 +194,7 @@ function PublicProducer({ slug }: { slug: string }) {
             <div className="catalog-actions">
               {!beat.loop && <button className="producer-button storefront-heart" type="button" aria-pressed={favorite(beat.id)}
                 aria-label={favorite(beat.id) ? 'Убрать из избранного' : 'В избранное'}
-                onClick={() => toggleFavorite(beat)}><Heart size={18} aria-hidden="true" fill={favorite(beat.id) ? 'currentColor' : 'none'} /></button>}
+                onClick={() => toggleFavorite({ slug, id: beat.id, title: beat.title, bpm: beat.bpm, key: beat.key, tags: beat.tags, artwork: beat.artwork, kind: beat.loop ? 'loop' : 'beat' })}><Heart size={18} aria-hidden="true" fill={favorite(beat.id) ? 'currentColor' : 'none'} /></button>}
               {beat.loop && beat.playable && <a className="producer-button" href={publicAudioUrl(slug, beat.id, true)}>Забрать луп</a>}
               {beat.loop && profile.acceptsBeats && <a className="producer-button" href={'https://t.me/xeintybot?start=loop_' + beat.id}>Прислать бит</a>}
               {!beat.loop && profile.contact && <button className="producer-button" type="button" onClick={() => {

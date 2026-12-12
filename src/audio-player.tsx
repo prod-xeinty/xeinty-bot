@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ExternalLink, LoaderCircle, Pause, Play, Repeat, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react'
+import { ExternalLink, LoaderCircle, Pause, Play, Repeat, SkipBack, SkipForward, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react'
 
 export type Track = {
   id: string; title: string; audioUrl?: string
@@ -24,6 +24,10 @@ export function useAudioPlayer(notify: (message: string) => void) {
   const [elapsed, setElapsed] = useState(0)
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(1)
+  const [queue, setQueue] = useState<Track[]>([])
+  const index = queue.findIndex(track => track.id === trackId)
+  const previous = queue[index - 1]
+  const next = index >= 0 ? queue[index + 1] : undefined
   const [repeat, setRepeat] = useState(false)
 
   function play(audio: HTMLAudioElement, track: Track, url: string) {
@@ -45,7 +49,9 @@ export function useAudioPlayer(notify: (message: string) => void) {
     })
   }
 
-  function toggle(track: Track) {
+  function toggle(track: Track, playlist?: Track[]) {
+    if (playlist) setQueue(playlist)
+    else if (!queue.some(item => item.id === track.id)) setQueue([])
     const audio = media.current
     if (!audio || (!track.audioUrl && !track.loadAudio)) return
     if (trackId === track.id && pending.current) return
@@ -89,6 +95,7 @@ export function useAudioPlayer(notify: (message: string) => void) {
   }
 
   function close() {
+    setQueue([])
     pending.current?.abort()
     pending.current = null
     source.current = null
@@ -131,7 +138,10 @@ export function useAudioPlayer(notify: (message: string) => void) {
     onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)}
     onPlaying={() => { if (source.current) { setPlaying(true); setLoading(false); setFailed(false) } }}
     onPause={() => setPlaying(false)}
-    onEnded={() => setPlaying(false)}
+    onEnded={event => {
+      setPlaying(false)
+      if (!repeat && next && event.currentTarget.ended && source.current?.id === trackId) toggle(next)
+    }}
     onError={() => {
       if (!source.current || !media.current?.error) return
       source.current = null
@@ -143,6 +153,7 @@ export function useAudioPlayer(notify: (message: string) => void) {
   />
 
   return {
+    queuedTrack: queue[index], previous, next, queueSize: queue.length, position: index + 1,
     element, trackId, playing, loading, failed, duration, elapsed, muted, volume, repeat,
     toggle, close, seek, changeVolume, toggleMute, toggleRepeat: () => setRepeat((current) => !current),
   }
@@ -156,13 +167,15 @@ export function AudioDock({ player, track, cover }: { player: AudioPlayer; track
   return <section className="audio-dock" aria-label="Аудиоплеер">
     <div className="audio-dock-track">
       {cover}
-      <div><span role="status">{loading ? 'Загружаем аудио…' : failed ? 'Аудио недоступно' : 'Сейчас в плеере'}</span><strong title={track.title}>{track.title}</strong></div>
+      <div><span role="status">{loading ? 'Загружаем аудио…' : failed ? 'Аудио недоступно' : player.queueSize > 1 ? 'В очереди · ' + player.position + ' / ' + player.queueSize : 'Сейчас в плеере'}</span><strong title={track.title}>{track.title}</strong></div>
     </div>
     <div className="audio-dock-transport">
-      <button type="button" onClick={() => player.seek(elapsed - 10)} disabled={!duration} aria-label="На 10 секунд назад" title="−10 секунд"><RotateCcw size={17} /></button>
+      {player.queueSize > 1 ? <button type="button" disabled={!player.previous} aria-label="Предыдущий трек" onClick={() => player.previous && player.toggle(player.previous)}><SkipBack size={17} /></button> :
+      <button type="button" onClick={() => player.seek(elapsed - 10)} disabled={!duration} aria-label="На 10 секунд назад" title="−10 секунд"><RotateCcw size={17} /></button>}
       <button type="button" className="player-play" onClick={() => player.toggle(track)} disabled={loading} aria-busy={loading}
         aria-label={loading ? 'Загружаем аудио' : playing ? 'Пауза' : failed ? 'Повторить воспроизведение' : 'Продолжить'}><PlayPauseIcon playing={playing} loading={loading} /></button>
-      <button type="button" onClick={() => player.seek(elapsed + 10)} disabled={!duration} aria-label="На 10 секунд вперёд" title="+10 секунд"><RotateCw size={17} /></button>
+      {player.queueSize > 1 ? <button type="button" disabled={!player.next} aria-label="Следующий трек" onClick={() => player.next && player.toggle(player.next)}><SkipForward size={17} /></button> :
+      <button type="button" onClick={() => player.seek(elapsed + 10)} disabled={!duration} aria-label="На 10 секунд вперёд" title="+10 секунд"><RotateCw size={17} /></button>}
     </div>
     <div className="audio-dock-options">
       {failed && track.openSource && <button type="button" onClick={track.openSource} aria-label="Открыть исходный пост в Telegram"><ExternalLink size={17} /></button>}

@@ -1,0 +1,133 @@
+.follow-control,
+.authors > div,
+.author-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.follow-control {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.follow-control small {
+  font-size: 13px;
+  color: var(--xe-muted);
+}
+.follow-control button,
+.authors button,
+.discovery .author-name {
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.follow-control .follow-pill {
+  background: var(--xe-text);
+  color: var(--xe-canvas);
+  border-radius: 24px;
+  padding: 10px 16px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.follow-control .follow-pill[aria-pressed='true'] {
+  background: var(--xe-surface);
+  color: var(--xe-text);
+}
+.authors h2 {
+  font-size: 18px;
+}
+.authors > div:first-child {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.authors > div:first-child button,
+.discovery .author-name {
+  color: var(--xe-muted);
+  font-size: 13px;
+}
+.discovery .author-name {
+  display: block;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-top: 3px;
+}
+.discovery .author-name:hover {
+  text-decoration: underline;
+}
+.author-strip,
+.author-list {
+  overflow: auto;
+  padding: 5px 0;
+  margin-bottom: 18px;
+}
+.author-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 64px;
+  flex: none;
+  font-size: 12px;
+}
+.authors button span:last-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.author-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #eee, #999);
+  color: #171717;
+  font-size: 20px;
+  font-weight: 750;
+  flex: none;
+}
+.author-list {
+  flex-direction: column;
+  max-height: 300px;
+}
+.author-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+}
+.author-list small {
+  margin-left: auto;
+}
+.author-heading a {
+  color: inherit;
+  text-decoration: none;
+}
+.follow-date {
+  margin-top: 16px;
+  border-bottom: 1px solid var(--xe-line);
+  padding-bottom: 8px;
+}
+.ds-categories .ds-manage {
+  margin-left: auto;
+}
+@media (max-width: 450px) {
+  .ds-categories .ds-manage span {
+    display: none;
+  }
+  .ds-categories {
+    gap: clamp(9px, 3vw, 15px);
+  }
+}
+@media (max-width: 360px) {
+  .discovery .ds-categories {
+    gap: 9px;
+  }
+  .discovery .ds-categories button {
+    font-size: 12px;
+  }
+}
