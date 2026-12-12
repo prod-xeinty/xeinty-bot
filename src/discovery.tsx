@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Heart,
+  Eye,
+  MessageCircle,
+  MessagesSquare,
+  Search,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { discoveryAction, publicAudioUrl, publicCoverUrl } from './cloud-beats'
 import { PlayPauseIcon, type Track, type useAudioPlayer } from './audio-player'
 import { Dropdown } from './choice-menu'
@@ -7,7 +18,8 @@ import { canonicalKeyOptions } from './music-key'
 import { publicProfileUrl } from './profile-url'
 
 type Kind = 'beat' | 'loop'
-type Brief = {
+type Activity = { id: string; views: number; likes: number; liked: boolean }
+type Brief = Activity & {
   id: string
   kind: Kind
   username: string
@@ -76,8 +88,8 @@ function References({ text }: { text: string }) {
 }
 
 export function Discovery({ session, username, play, player, profile, library }: Props) {
-  const [mode, setMode] = useState<Mode>('feed')
-  const [back, setBack] = useState<Mode>('feed')
+  const [mode, setMode] = useState<Mode>('catalog')
+  const [back, setBack] = useState<Mode>('catalog')
   const [brief, setBrief] = useState<Brief>()
   const [editor, setEditor] = useState<Song>()
   const [kind, setKind] = useState('beat')
@@ -152,6 +164,71 @@ export function Discovery({ session, username, play, player, profile, library }:
     }
   }, [mode, session, brief, page, filter, revision])
 
+  const [impressions, setImpressions] = useState<Record<string, number>>({})
+  const panel = useRef<HTMLElement>(null)
+  const [liking, setLiking] = useState('')
+  useEffect(() => {
+    if (!session || loading || !browsing || !panel.current || !window.IntersectionObserver) return
+    const controller = new AbortController()
+    const pending = new Set<string>()
+    let timer: number | undefined
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.request!
+          if (entry.intersectionRatio >= 0.15) pending.add(id)
+          else pending.delete(id)
+        }
+        if (timer || !pending.size) return
+        timer = window.setTimeout(async () => {
+          timer = undefined
+          if (!pending.size || document.hidden) return
+          const ids = [...pending]
+          pending.clear()
+          try {
+            const result = await discoveryAction<{ stats: Activity[] }>(
+              session,
+              { op: 'activity', event: 'view', ids },
+              controller.signal,
+            )
+            if (!controller.signal.aborted)
+              setImpressions((prev) => ({
+                ...prev,
+                ...Object.fromEntries(result.stats.map((row) => [row.id, row.views])),
+              }))
+          } catch {
+            /* Counts refresh when the feed reloads. */
+          }
+        }, 650)
+      },
+      { threshold: 0.15 },
+    )
+    panel.current.querySelectorAll('[data-request]').forEach((node) => observer.observe(node))
+    return () => {
+      controller.abort()
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [session, loading, browsing, mode, page, revision])
+
+  async function reactTo(r: Brief) {
+    if (!session || liking) return
+    setLiking(r.id)
+    try {
+      const { stats } = await discoveryAction<{ stats: Activity[] }>(session, {
+        op: 'activity',
+        event: r.liked ? 'unlike' : 'like',
+        ids: [r.id],
+      })
+      if (!stats.length) throw new Error('Обнови ленту. Запрос больше недоступен.')
+      setRows((current) => current.map((item) => (item.id === r.id ? { ...item, ...stats[0] } : item)))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLiking('')
+    }
+  }
+
   async function save(fields: Record<string, unknown>, message: string, next?: Mode) {
     if (!session || busy) return
     setBusy(true)
@@ -191,6 +268,48 @@ export function Discovery({ session, username, play, player, profile, library }:
     const id = 'discovery:' + song.id
     const active = player.trackId === id
     const playing = active && player.playing
+    if (mode === 'catalog')
+      return (
+        <article className={'ds-song' + (active ? ' is-current' : '')} key={song.id}>
+          <button
+            className="ds-play"
+            data-tint={parseInt(song.id.slice(-2), 16) % 4}
+            aria-label={(playing ? 'Пауза — ' : 'Слушать — ') + song.title}
+            onClick={() => play({ id, title: song.title, audioUrl: publicAudioUrl(song.slug, song.id) })}
+          >
+            {song.artwork && <img alt="" src={publicCoverUrl(song.slug, song.id)} />}
+            <PlayPauseIcon playing={playing} loading={active && player.loading} />
+          </button>
+          <div className="ds-song-name">
+            <h3 title={song.title}>{song.title}</h3>
+            <a href={publicProfileUrl(song.slug)} target="_blank" rel="noreferrer">
+              {song.name}
+            </a>
+          </div>
+          <div className="ds-tempo">
+            {song.bpm && song.bpm !== '—' ? song.bpm + ' BPM' : '—'}
+            <span>{song.key}</span>
+          </div>
+          <div className="ds-genres">
+            <span>{song.kind === 'beat' ? 'Бит' : 'Луп'}</span>
+            {song.tags && song.tags !== 'без тегов' && <span title={song.tags}>{song.tags}</span>}
+          </div>
+          <a
+            className="ds-link"
+            href={publicProfileUrl(song.slug)}
+            target="_blank"
+            aria-label={'Витрина ' + song.name}
+            rel="noreferrer"
+          >
+            <ArrowUpRight size={18} />
+          </a>
+          {song.refs && (
+            <div className="ds-song-ref">
+              <References text={song.refs} />
+            </div>
+          )}
+        </article>
+      )
     return (
       <article className="ds-card" key={song.id}>
         <div className="ds-track">
@@ -288,9 +407,23 @@ export function Discovery({ session, username, play, player, profile, library }:
   }
 
   return (
-    <section className="discovery">
+    <section ref={panel} className="discovery" data-mode={mode}>
       <div className="page-heading">
-        <h1>{catalog ? 'Каталог' : 'Запросы'}</h1>
+        <h1>{mode === 'manage' ? 'Мои работы' : catalog ? 'Каталог' : 'Запросы'}</h1>
+        {session && !sub && (
+          <button className="ds-feed-button" onClick={() => go(catalog ? 'feed' : 'catalog')}>
+            {catalog ? (
+              <>
+                <MessagesSquare size={17} />
+                Запросы
+              </>
+            ) : (
+              <>
+                <ArrowLeft size={17} />К каталогу
+              </>
+            )}
+          </button>
+        )}
         {session && mode !== 'create' && (
           <button
             className="ds-refresh"
@@ -306,19 +439,11 @@ export function Discovery({ session, username, play, player, profile, library }:
         <p className="ds-card">Открой XEINTY через Telegram, чтобы увидеть запросы и каталог.</p>
       ) : (
         <fieldset disabled={busy}>
-          {sub ? (
+          {sub && (
             <button className="back-link" onClick={() => go(back)}>
-              <ArrowLeft size={17} /> Назад
+              <ArrowLeft size={17} />
+              Назад
             </button>
-          ) : (
-            <div className="ds-switch">
-              <button aria-pressed={browsing} onClick={() => go('feed')}>
-                Запросы
-              </button>
-              <button aria-pressed={catalog} onClick={() => go('catalog')}>
-                Каталог
-              </button>
-            </div>
           )}
           {mode === 'create' ? (
             <form
@@ -354,10 +479,10 @@ export function Discovery({ session, username, play, player, profile, library }:
             </form>
           ) : (
             <>
-              {!sub && (
-                <button className="primary-button" onClick={() => go(catalog ? 'manage' : 'create')}>
+              {browsing && (
+                <button className="primary-button ds-compose" onClick={() => go('create')}>
                   <Plus size={17} />
-                  {catalog ? 'Мои работы в каталоге' : 'Создать запрос'}
+                  Создать запрос
                 </button>
               )}
               {browsing && (
@@ -385,6 +510,7 @@ export function Discovery({ session, username, play, player, profile, library }:
               )}
               {mode !== 'replies' && (
                 <div className="ds-search">
+                  <Search size={18} />
                   <label className="field">
                     <input
                       type="search"
@@ -403,18 +529,53 @@ export function Discovery({ session, username, play, player, profile, library }:
                       onClick={() => setExpanded(!expanded)}
                     >
                       <SlidersHorizontal size={18} />
+                      <span>Фильтры</span>
                     </button>
                   )}
                 </div>
               )}
+              {mode === 'catalog' && (
+                <div className="ds-categories">
+                  {[
+                    { value: '', label: 'Все' },
+                    { value: 'beat', label: 'Биты' },
+                    { value: 'loop', label: 'Лупы' },
+                  ].map((o) => (
+                    <button
+                      key={o.value}
+                      aria-pressed={filter.kind === o.value}
+                      onClick={() => change({ kind: o.value })}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                  <button className="ds-manage" onClick={() => go('manage')}>
+                    <Plus size={16} />
+                    Мои работы
+                  </button>
+                </div>
+              )}
+              {mode === 'catalog' && !expanded && (filter.key || filter.min || filter.max) && (
+                <button className="back-link" onClick={() => change({ min: '', max: '', key: '' })}>
+                  {[
+                    filter.min || filter.max ? (filter.min || 1) + '–' + (filter.max || 300) + ' BPM' : '',
+                    filter.key,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}{' '}
+                  ×
+                </button>
+              )}
               {expanded && (
                 <div className="ds-card">
-                  <Dropdown
-                    label="Тип записи"
-                    options={[{ value: '', label: 'Все' }, ...kinds]}
-                    value={filter.kind}
-                    onChange={(kind) => change({ kind })}
-                  />
+                  {!catalog && (
+                    <Dropdown
+                      label="Тип записи"
+                      options={[{ value: '', label: 'Все' }, ...kinds]}
+                      value={filter.kind}
+                      onChange={(kind) => change({ kind })}
+                    />
+                  )}
                   {catalog && (
                     <>
                       <div className="ds-range">
@@ -473,7 +634,16 @@ export function Discovery({ session, username, play, player, profile, library }:
                         </div>
                       </>
                     ) : mode === 'catalog' ? (
-                      'В каталоге пока нет работ. Добавь первую из своего профиля.'
+                      <>
+                        <h2>Открой каталог своей музыкой</h2>
+                        <p>
+                          Выбери бит или луп из открытого профиля и укажи референсы. По ним тебя смогут найти
+                          артисты.
+                        </p>
+                        <button className="primary-button" onClick={() => go('manage')}>
+                          Добавить работу
+                        </button>
+                      </>
                     ) : mode === 'sent' ? (
                       'Ты ещё не отправлял работы. Выбери запрос в ленте.'
                     ) : mode === 'replies' ? (
@@ -485,19 +655,40 @@ export function Discovery({ session, username, play, player, profile, library }:
                 )}
                 {rows.map((r) =>
                   'total' in r ? (
-                    <article className="ds-card" key={r.id}>
+                    <article className="ds-post" key={r.id} data-request={!r.mine && !r.closed ? r.id : undefined}>
+                      <div className="ds-avatar">{r.username[0].toUpperCase()}</div>
                       <div className="ds-meta">
                         <b>{r.kind === 'beat' ? 'Бит' : 'Луп'}</b>
-                        <span>@{r.username}</span>
+                        <a href={'https://t.me/' + r.username} target="_blank" rel="noreferrer">
+                          @{r.username}
+                        </a>
                         <time>{new Date(r.created_at).toLocaleDateString('ru')}</time>
                       </div>
                       <h2>{r.title}</h2>
                       {r.details && <p>{r.details}</p>}
                       {r.refs && <References text={r.refs} />}
                       {r.budget && <strong>{r.budget}</strong>}
-                      <small>
-                        {r.closed ? 'Закрыт' : 'Открыт'} · Откликов {r.total}
-                      </small>
+                      <div className="ds-stats">
+                        <span title="Уникальные просмотры">
+                          <Eye size={16} />
+                          <span className="ds-view-count">{Math.max(r.views ?? 0, impressions[r.id] ?? 0)}</span>
+                        </span>
+                        <button
+                          aria-pressed={!!r.liked}
+                          aria-label="Нравится"
+                          title="Лайки"
+                          disabled={r.mine || r.closed || !!liking}
+                          onClick={() => reactTo(r)}
+                        >
+                          <Heart size={16} fill={r.liked ? 'currentColor' : 'none'} />
+                          {r.likes ?? 0}
+                        </button>
+                        <span title="Отклики">
+                          <MessageCircle size={16} />
+                          {r.total}
+                        </span>
+                        <span>{r.closed ? 'Закрыт' : 'Открыт'}</span>
+                      </div>
                       <div className="ds-actions">
                         {!r.mine && !r.closed && (
                           <button className="primary-button" onClick={() => go('pick', r)}>

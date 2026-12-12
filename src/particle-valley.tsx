@@ -25,20 +25,21 @@ export function ParticleValley() {
       if (!context) return
       const scale = Math.max(width * .69, height * .67)
       context.clearRect(0, 0, width, height)
-      context.fillStyle = light ? '#33333b' : '#e6e6ed'
+      context.fillStyle = light ? '#39495e' : '#c8e3ff'
       offsetX += (pointer.x - offsetX) * .075
       offsetY += (pointer.y - offsetY) * .075
       const drift = elapsed * 3.7
       for (let row = 0; row < rows; row++) {
-        const depth = 12 + ((row * 2.8 + (160 - drift % 160)) % 160)
+        const depth = 12 + ((row * 160 / rows + (160 - drift % 160)) % 160)
         const perspective = scale / depth
         for (let col = 0; col < columns; col++) {
           const side = (col / (columns - 1)) * 2 - 1
-          const x = side * 56
-          const bank = Math.pow(Math.abs(side), 1.82) * 16
+          const x = side * 64
+          const bank = Math.pow(Math.abs(side), 1.82) * 17
           const crest = Math.sin(x * .16 + elapsed * .85) * Math.cos(depth * .12)
           const ripple = Math.sin(x * .34 - elapsed * 1.3 - depth * .08)
-          const elevation = bank + crest * 3.6 + ripple * 1.1
+          const peak = Math.abs(Math.sin(x * .24 + elapsed * .45)) ** 3 * 1.35
+          const elevation = bank + crest * 2.5 + ripple * .78 + peak
           const sx = width * .5 + (x + offsetX * (1 + depth / 52)) * perspective
           const sy = height * .33 + (10.5 - elevation + offsetY) * perspective
           if (sx < 0 || sx > width || sy < 0 || sy > height) continue
@@ -72,8 +73,8 @@ export function ParticleValley() {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      columns = width < 600 ? 56 : 82
-      rows = width < 600 ? 42 : 58
+      columns = width < 600 ? 80 : 140
+      rows = width < 600 ? 64 : 96
       draw()
     }
 

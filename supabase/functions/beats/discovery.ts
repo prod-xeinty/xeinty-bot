@@ -7,6 +7,21 @@ export async function discovery(db: SupabaseClient, actor: number, body: Fields,
   const fail = (error: string, status = 400) => ({ status, data: { error } })
   const { op, mode, kind, request, track } = body
   const p: Fields = {}
+  if (op === 'activity') {
+    const { ids, event } = body
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 20 ||
+      !ids.every((id) => typeof id === 'string' && uuid.test(id)) ||
+      !['view', 'like', 'unlike'].includes(String(event)) ||
+      (event !== 'view' && ids.length !== 1)
+    )
+      return fail('Некорректное действие.')
+    const { data, error } = await db.rpc('request_activity', { actor, ids, event })
+    if (error) throw error
+    return { status: 200, data: { stats: data } }
+  }
   if (op === 'read') {
     if (
       typeof mode !== 'string' ||
@@ -33,7 +48,21 @@ export async function discovery(db: SupabaseClient, actor: number, body: Fields,
     }
     const { data, error } = await db.rpc('discovery_read', { actor, params: p })
     if (error) throw error
-    return { status: 200, data: { rows: data.slice(0, 20), more: data.length > 20 } }
+    const rows = data.slice(0, 20)
+    if (rows.length && ['feed', 'mine', 'sent'].includes(mode)) {
+      const stats = await db.rpc('request_activity', {
+        actor,
+        ids: rows.map((r: { id: string }) => r.id),
+        event: 'read',
+      })
+      if (stats.error) throw stats.error
+      for (const row of rows)
+        Object.assign(
+          row,
+          stats.data.find((s: { id: string }) => s.id === row.id),
+        )
+    }
+    return { status: 200, data: { rows, more: data.length > 20 } }
   }
 
   if (typeof op !== 'string' || !['create', 'send', 'list', 'withdraw', 'close', 'unlist'].includes(op))

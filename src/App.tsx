@@ -967,7 +967,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
     }
     notify(beat.cloud ? 'Аудио сохранено в облаке' : 'Черновик сохранён на этом устройстве')
   }
-  const discoverTab = { id: 'discover' as Screen, label: 'Поиск', Icon: Compass }
+  const discoverTab = { id: 'discover' as Screen, label: 'Каталог', Icon: Compass }
   const nav = isLoopmaker ? [
     discoverTab,
     { id: 'loops' as Screen, label: 'Лупы', Icon: ListMusic },
@@ -1017,13 +1017,13 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
 
   return <div className={'app-shell' + (playingTrack || activeDiscovery ? ' has-audio-dock' : '')} ref={shellRef}>
     <div className="ambient-stage" aria-hidden="true">
-      {(screen === 'library' || screen === 'loops' || screen === 'discover') ? <ParticleValley key={theme} /> : <>
+      {(screen === 'library' || screen === 'loops') ? <ParticleValley key={theme} /> : <>
         <div className="ambient-form ambient-form--a" />
         <div className="ambient-form ambient-form--b" />
       </>}
     </div>
     <div className="app-frame">
-      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /><span aria-hidden="true">XEINTY</span></button>{creativeModeSwitchEnabled && <button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button>}</div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button>
+      <header className="topbar"><button className="topbar-action topbar-create" onClick={() => cloudAvailable ? openImport() : navigate("create")} aria-label={cloudAvailable ? "Импортировать аудио" : "Добавить аудио"}><Plus size={20} /></button><div className="topbar-brand"><button className="wordmark" onClick={() => navigate(homeScreen)} aria-label={isLoopmaker ? 'XEINTY — к лупам' : 'XEINTY — к библиотеке'}><img src={xeintyLogo} alt="" width={48} height={48} /></button>{creativeModeSwitchEnabled && <button type="button" className="topbar-mode" onClick={() => navigate('more')} aria-label={'Сменить режим · ' + activeModeLabel}>{activeModeLabel}</button>}</div><button className="topbar-action topbar-overview" onClick={() => navigate(isLoopmaker ? 'loop-stats' : 'overview')} aria-label="Открыть статистику"><AudioLines size={19} /></button>
         <button type="button" className="topbar-profile" aria-label="Мой профиль" aria-current={screen === "profile" ? "page" : undefined}
           onClick={() => navigate("profile")}>
           <span aria-hidden="true">{avatarInitial || <UserRound size={21} />}</span>
@@ -1032,7 +1032,7 @@ function App({ onStartupReady }: { onStartupReady: () => void }) {
         </button>
       </header>
       <div className="workspace">
-        <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav data-has-active={activeNavIndex >= 0} style={{ '--nav-i': Math.max(0, activeNavIndex) } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} />{label}<ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
+        <aside className="desktop-rail" aria-label="Навигация"><div className="rail-head"><strong>Рабочее пространство</strong><span>{isLoopmaker ? 'Лупы и биты' : 'Аудио и публикации'}</span></div><nav data-has-active={activeNavIndex >= 0} style={{ '--nav-i': Math.max(0, activeNavIndex) } as CSSProperties}>{nav.map(({ id, label, Icon }) => <button key={id} className={activeScreen === id ? 'is-active' : ''} onClick={() => navigate(id)}><Icon size={19} /><span>{label}</span><ChevronRight size={16} /></button>)}</nav><div className="rail-footer"><AudioLines size={18} /><span>{isLoopmaker ? 'Каталог и статистика Telegram.' : 'Аудио, исходные посты и статистика.'}</span></div></aside>
         <main className="main-content" key={isLoopPage ? 'loop-workspace' : screen}>
           {screen === 'discover' && <Discovery session={statsSession} username={telegramUser?.username}
             player={audioPlayer} play={track => { setDiscoveryTrack(track); audioPlayer.toggle(track) }}
